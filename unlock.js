@@ -52,26 +52,74 @@
     return true;
   }
 
-  // ---- прозрачные слои над картинкой/видео: на время правого клика делаем их «сквозными»,
-  // чтобы браузер показал «Сохранить картинку как…» / «Копировать адрес видео»
-  let lifted = [];
+  // ---- картинка под курсором, до которой правый клик не доходит. Бывает так:
+  //  - картинку закрывает прозрачный слой (лупа, ссылка-обёртка, «защитный» div);
+  //  - у самой картинки pointer-events: none (elementsFromPoint её не видит);
+  //  - картинка — это фон блока (background-image), а не <img>.
+  // На время правого клика делаем слои «сквозными» или кладём под курсор прозрачную копию
+  // картинки, чтобы браузер показал «Сохранить картинку как…» / «Копировать адрес видео».
+  let lifted = []; // [элемент, старое значение, приоритет]
+  let ghost = null;
   let liftTimer;
   function restore() {
     clearTimeout(liftTimer);
     for (const [el, value, prio] of lifted) el.style.setProperty('pointer-events', value, prio);
     lifted = [];
+    ghost?.remove();
+    ghost = null;
+  }
+  function setPE(el, value) {
+    if (!el.style) return;
+    lifted.push([el, el.style.getPropertyValue('pointer-events'), el.style.getPropertyPriority('pointer-events')]);
+    el.style.setProperty('pointer-events', value, 'important');
+  }
+  const isMedia = (el) => el.localName === 'img' || el.localName === 'video';
+  const inside = (el, x, y) => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const shown = (el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05; };
+  const CONTROL = 'a[href], button, input, textarea, select, label, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"]';
+  // Под курсором текст или ссылка — там нужно обычное меню браузера, не трогаем
+  function textOrLink(top, x, y) {
+    if (top.closest(CONTROL)) return true;
+    const c = document.caretRangeFromPoint?.(x, y);
+    if (c?.startContainer?.nodeType !== 3 || !c.startContainer.data.trim()) return false;
+    const r = document.createRange();
+    r.selectNodeContents(c.startContainer);
+    return [...r.getClientRects()].some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+  }
+  function bgUrl(el) {
+    const m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(el).backgroundImage);
+    return m && !/^data:image\/svg/i.test(m[1]) ? m[1] : null;
   }
   function clickThrough(e) {
     restore();
     if (!S.cfg.overlays) return;
-    const hit = document.elementsFromPoint(e.clientX, e.clientY);
-    const i = hit.findIndex((el) => el.localName === 'img' || el.localName === 'video');
-    if (i <= 0) return;
-    const media = hit[i];
-    for (const el of hit.slice(0, i)) {
-      if (el.contains(media) || !el.style) continue;
-      lifted.push([el, el.style.getPropertyValue('pointer-events'), el.style.getPropertyPriority('pointer-events')]);
-      el.style.setProperty('pointer-events', 'none', 'important');
+    const x = e.clientX, y = e.clientY;
+    const hit = document.elementsFromPoint(x, y);
+    const top = hit[0];
+    if (!top || isMedia(top)) return; // браузер и так покажет меню картинки
+    // Без разрешённой правой кнопки ведём себя осторожно: над текстом и ссылками меню не подменяем
+    if (!S.on && textOrLink(top, x, y)) return;
+
+    let media = hit.find(isMedia);
+    if (!media) {
+      // pointer-events: none у самой картинки: ищем по координатам, сверху — последняя в документе
+      const all = [...document.querySelectorAll('img, video')].filter((m) => inside(m, x, y) && shown(m));
+      media = all.pop();
+    }
+    if (media) {
+      for (const el of hit) {
+        if (el === media) break;
+        if (!el.contains(media)) setPE(el, 'none');
+      }
+      setPE(media, 'auto');
+    } else {
+      // Картинка фоном: под курсор кладём невидимый <img> с тем же адресом
+      const el = hit.slice(0, 6).find((h) => h !== document.body && h !== document.documentElement && bgUrl(h));
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      ghost = Object.assign(document.createElement('img'), { src: new URL(bgUrl(el), document.baseURI).href, alt: '' });
+      ghost.style.cssText = `all: initial; position: fixed !important; left: ${r.left}px; top: ${r.top}px; width: ${r.width}px; height: ${r.height}px; opacity: 0 !important; z-index: 2147483647 !important; pointer-events: auto !important;`;
+      document.documentElement.append(ghost);
     }
     liftTimer = setTimeout(restore, 2000); // на случай, если contextmenu так и не придёт
   }
@@ -80,16 +128,15 @@
   const COPY_KEYS = /^(KeyC|KeyA|KeyX)$/;
   function guard(e) {
     if (e.type === 'copy' && cleanCopy(e)) return;
+    // картинки под слоями ищем всегда (если не выключено в настройках), меню сайта при этом не трогаем
+    if (e.type === 'mousedown' && e.button === 2) clickThrough(e);
+    if (e.type === 'contextmenu' && (lifted.length || ghost)) { clearTimeout(liftTimer); liftTimer = setTimeout(restore, 300); }
     if (!S.on) return;
     switch (e.type) {
       case 'mousedown':
       case 'mouseup':
       case 'auxclick':
         if (e.button !== 2) return;
-        if (e.type === 'mousedown') clickThrough(e);
-        break;
-      case 'contextmenu':
-        if (lifted.length) { clearTimeout(liftTimer); liftTimer = setTimeout(restore, 300); }
         break;
       case 'copy':
       case 'cut':

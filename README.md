@@ -51,12 +51,14 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 
 **Right-click and clean copy.** Right-click the extension icon:
 - **Разрешить правую кнопку (эта вкладка)** — allow right-click on this tab: the site can no longer block the context menu, text selection,
-  dragging and copying. It applies at once, without reloading. If an image or video is covered by an invisible layer,
-  right-click still offers "Save image as…" / "Copy video address".
+  dragging and copying. It applies at once, without reloading.
 - **Всегда на этом сайте** — always on this site; the list of sites is on the settings page.
-- **Чистое копирование** — clean copy: the clipboard gets exactly the selected text, the site can't append "Read more at https://…".
+- **Чистое копирование** — clean copy (on by default): the clipboard gets exactly the selected text, the site can't append "Read more at https://…".
   Input fields and editors (Google Docs, Figma, code editors) are left alone.
 - **Копировать без форматирования** — copy as plain text only.
+
+On any site, if an image or video is covered by an invisible layer, made unclickable, or shown as a CSS background,
+right-click still offers "Save image as…" / "Copy video address" (not over text or links).
 
 ## yt-dlp button (macOS)
 Saves the video of the current page with [yt-dlp](https://github.com/yt-dlp/yt-dlp) to `~/Downloads/<page title>/`.

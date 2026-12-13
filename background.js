@@ -32,7 +32,12 @@ async function unlockTabState(tab) {
   return t && t.host === siteKey(tab.url) ? t.on : null;
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  // В 1.8.0 чистое копирование было выключено по умолчанию, с 1.8.1 — включено
+  if (reason === 'update' && previousVersion === '1.8.0') {
+    const { unlock } = await chrome.storage.local.get('unlock');
+    if (unlock?.cleanCopy === false) await chrome.storage.local.set({ unlock: { ...unlock, cleanCopy: true } });
+  }
   chrome.contextMenus.removeAll(() => {
     const add = (id, title) => chrome.contextMenus.create({ id, title, type: 'checkbox', contexts: ['action'] });
     add(MENU.tab, 'Разрешить правую кнопку (эта вкладка)');
