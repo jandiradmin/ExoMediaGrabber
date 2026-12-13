@@ -217,7 +217,7 @@
 
   let pending = null;
   document.addEventListener('mousemove', (e) => {
-    if (!enabled) return;
+    if (!enabled || document.documentElement.hasAttribute('data-mg-pip')) return; // это окно «картинка в картинке»
     if (e.composedPath().includes(host)) { clearTimeout(hideTimer); return; }
     if (pending) return;
     pending = requestAnimationFrame(() => {

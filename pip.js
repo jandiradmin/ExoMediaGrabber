@@ -120,6 +120,7 @@
     const w = await window.documentPictureInPicture.requestWindow({ width, height });
     win = w;
     const d = w.document;
+    d.documentElement.setAttribute('data-mg-pip', ''); // overlay.js: в самом окне панель над видео не нужна
     d.title = document.title;
     const style = d.createElement('style');
     style.textContent = CSS;
