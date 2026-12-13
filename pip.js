@@ -8,11 +8,13 @@
   if (window.__mgPip) return;
 
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
+  let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
   let size = null;              // { width, height } последнего окна
-  chrome.storage.local.get(['youtube', 'pipSize']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; }, () => {});
+  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; replace = mgMerge('pip', r.pip).replace; }, () => {});
   chrome.storage.onChanged.addListener((c) => {
     if (c.youtube) cfg = mgMerge('youtube', c.youtube.newValue);
     if (c.pipSize) size = c.pipSize.newValue || null;
+    if (c.pip) replace = mgMerge('pip', c.pip.newValue).replace;
   });
 
   const canDoc = () => 'documentPictureInPicture' in window && window === window.top;
@@ -105,6 +107,7 @@
       video.pause(); // сайт уже перестроил страницу — вернуть некуда
     }
     win = null;
+    dispatchEvent(new Event('mg-pip-closed')); // pip-hook.js: окно сайта больше не открыто
   }
 
   async function openDoc(video) {
@@ -265,6 +268,15 @@
     }
   }
   window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement };
+
+  // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
+  addEventListener('mg-pip-request', (e) => {
+    const v = e.composedPath()[0];
+    if (!replace || !canDoc() || !(v instanceof HTMLVideoElement)) return;
+    e.preventDefault();
+    open(v);
+  }, true);
+  addEventListener('mg-pip-exit', () => win?.close());
 
   // Alt/⌥ + P на странице: картинка в картинке для главного видео
   addEventListener('keydown', (e) => {

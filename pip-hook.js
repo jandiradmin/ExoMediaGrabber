@@ -1,0 +1,37 @@
+// MAIN world, document_start. Сайты (YouTube и др.) и автоматическая картинка в картинке браузера
+// открывают окно через video.requestPictureInPicture(). Подменяем её: просим pip.js (изолированный мир)
+// открыть окно расширения. Событие отправляется синхронно, поэтому жест пользователя не теряется.
+// Если pip.js отказался (функция выключена, фрейм), работает обычная картинка в картинке.
+(() => {
+  if (window.__mgPipHook) return;
+  window.__mgPipHook = true;
+  const proto = HTMLVideoElement.prototype;
+  const origRequest = proto.requestPictureInPicture;
+  const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'pictureInPictureElement');
+  const origExit = Document.prototype.exitPictureInPicture;
+  if (!origRequest || !desc) return;
+  let ours = null; // видео в окне расширения
+
+  const fake = { width: 0, height: 0, onresize: null, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
+  Object.defineProperty(proto, 'requestPictureInPicture', {
+    configurable: true, writable: true,
+    value: function requestPictureInPicture() {
+      const ok = !this.dispatchEvent(new CustomEvent('mg-pip-request', { bubbles: true, composed: true, cancelable: true }));
+      if (!ok) return origRequest.call(this);
+      ours = ours === this ? null : this; // повторный вызов для того же видео закрывает окно
+      return Promise.resolve(fake);
+    },
+  });
+  Object.defineProperty(Document.prototype, 'pictureInPictureElement', {
+    configurable: true,
+    get() { return (this === document && ours) || desc.get.call(this); },
+  });
+  Object.defineProperty(Document.prototype, 'exitPictureInPicture', {
+    configurable: true, writable: true,
+    value: function exitPictureInPicture() {
+      if (this === document && ours) { ours = null; window.dispatchEvent(new Event('mg-pip-exit')); return Promise.resolve(); }
+      return origExit.call(this);
+    },
+  });
+  window.addEventListener('mg-pip-closed', () => { ours = null; });
+})();
