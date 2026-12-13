@@ -302,8 +302,13 @@
       if (same) return { ok: true };
     }
     try {
-      if (canDoc()) await openDoc(video);
-      else await video.requestPictureInPicture();
+      // Видео с защитой (DRM: Prime Video, Netflix и т. п.) в своё окно переносить не пробуем — защищённый
+      // поток может не пережить переезд; обычная картинка в картинке браузера с ним работает
+      if (canDoc() && !video.mediaKeys) await openDoc(video);
+      else {
+        video.removeAttribute('disablepictureinpicture'); // сайт запретил — но пользователь сам попросил
+        await video.requestPictureInPicture();
+      }
       return { ok: true };
     } catch (e) {
       restore();
@@ -315,7 +320,7 @@
   // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
   addEventListener('mg-pip-request', (e) => {
     const v = e.composedPath()[0];
-    if (!replace || !canDoc() || !(v instanceof HTMLVideoElement)) return;
+    if (!replace || !canDoc() || !(v instanceof HTMLVideoElement) || v.mediaKeys) return;
     e.preventDefault();
     open(v);
   }, true);
@@ -353,14 +358,20 @@
     }
   });
 
-  // Alt/⌥ + P на странице: картинка в картинке для главного видео
-  addEventListener('keydown', (e) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyP') return;
-    const t = e.composedPath()[0];
-    if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || '')) return;
-    if (!document.querySelector('video')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    open();
-  }, true);
+  // Alt/⌥ + P на странице: клавишу ловит pip-hook.js с document_start, раньше плеера сайта
+  addEventListener('mg-pip-key', async () => {
+    const r = await open();
+    if (!r.ok) note(`Картинка в картинке: ${r.error}`);
+  });
+
+  // Короткое сообщение на странице (для Alt/⌥+P, где нет панели над видео)
+  function note(text) {
+    const host = document.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);';
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = '<div style="padding:9px 14px;border-radius:9px;background:rgba(20,20,26,.92);color:#fff;font:500 13px/1.35 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:520px"></div>';
+    root.firstChild.textContent = text;
+    (document.fullscreenElement || document.documentElement).append(host);
+    setTimeout(() => host.remove(), 4000);
+  }
 })();

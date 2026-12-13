@@ -34,4 +34,15 @@
     },
   });
   window.addEventListener('mg-pip-closed', () => { ours = null; });
+
+  // Alt/⌥ + P. Ловим здесь, с document_start на window: плееры (Prime Video и др.) сами перехватывают клавиши.
+  window.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyP') return;
+    const t = e.composedPath()[0];
+    if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || '')) return;
+    if (!document.querySelector('video')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    window.dispatchEvent(new Event('mg-pip-key')); // pip.js откроет окно — синхронно, жест не теряется
+  }, true);
 })();
