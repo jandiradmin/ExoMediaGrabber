@@ -10,6 +10,97 @@ chrome.action.onClicked.addListener((tab) => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Правая кнопка и чистое копирование: меню на иконке (правый клик по ней).
+// Сайты «всегда» — в storage.local (unlock.hosts), ручное вкл/выкл для вкладки —
+// в storage.session (unlockTabs: { tabId: { host, on } }), действует, пока в вкладке тот же сайт.
+// ---------------------------------------------------------------------------
+const MENU = { tab: 'mg-unlock-tab', site: 'mg-unlock-site', clean: 'mg-clean-copy', plain: 'mg-plain-copy' };
+
+function siteKey(url) {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? u.hostname : u.protocol === 'file:' ? u.protocol : '';
+  } catch { return ''; }
+}
+const getUnlock = async () => mgMerge('unlock', (await chrome.storage.local.get('unlock')).unlock);
+const getTabs = async () => (await chrome.storage.session.get('unlockTabs')).unlockTabs || {};
+
+// null — ничего не выбрано вручную, решает список сайтов
+async function unlockTabState(tab) {
+  const t = tab?.id != null && (await getTabs())[tab.id];
+  return t && t.host === siteKey(tab.url) ? t.on : null;
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    const add = (id, title) => chrome.contextMenus.create({ id, title, type: 'checkbox', contexts: ['action'] });
+    add(MENU.tab, 'Разрешить правую кнопку (эта вкладка)');
+    add(MENU.site, 'Всегда на этом сайте');
+    add(MENU.clean, 'Чистое копирование');
+    add(MENU.plain, 'Копировать без форматирования');
+    refreshMenu();
+  });
+});
+
+const activeTab = async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+
+async function refreshMenu(tab) {
+  tab ??= await activeTab();
+  const cfg = await getUnlock();
+  const host = siteKey(tab?.url);
+  const siteOn = !!host && cfg.hosts.includes(host);
+  const tabOn = (await unlockTabState(tab)) ?? siteOn;
+  const set = (id, props) => chrome.contextMenus.update(id, props).catch(() => {});
+  set(MENU.tab, { checked: tabOn, enabled: !!host });
+  set(MENU.site, { checked: siteOn, enabled: !!host });
+  set(MENU.clean, { checked: cfg.cleanCopy });
+  set(MENU.plain, { checked: cfg.plainCopy, enabled: cfg.cleanCopy });
+}
+
+chrome.tabs.onActivated.addListener(({ tabId }) => chrome.tabs.get(tabId).then(refreshMenu, () => {}));
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => { if (tab.active && (info.url || info.status === 'complete')) refreshMenu(tab); });
+chrome.windows.onFocusChanged.addListener(() => refreshMenu().catch(() => {}));
+chrome.storage.onChanged.addListener((ch) => { if (ch.unlock || ch.unlockTabs) refreshMenu().catch(() => {}); });
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const tabs = await getTabs();
+  if (tabs[tabId]) { delete tabs[tabId]; chrome.storage.session.set({ unlockTabs: tabs }); }
+});
+
+// Включает/выключает во всех фреймах вкладки без перезагрузки. Если вкладка открыта
+// до установки расширения, скрипта в ней ещё нет — сначала внедряем его.
+async function pushUnlock(tabId, state) {
+  const target = { tabId, allFrames: true };
+  try {
+    await chrome.scripting.executeScript({ target, files: ['settings.js', 'unlock.js'], injectImmediately: true });
+    await chrome.scripting.executeScript({ target, func: (s) => window.__mgUnlock?.(s), args: [state], injectImmediately: true });
+  } catch (e) { console.warn('unlock:', e.message); } // chrome://, магазин расширений и т. п.
+}
+
+async function onMenuClick(info, tab) {
+  const cfg = await getUnlock();
+  const host = siteKey(tab?.url);
+  if (info.menuItemId === MENU.tab && host) {
+    const tabs = await getTabs();
+    tabs[tab.id] = { host, on: info.checked };
+    await chrome.storage.session.set({ unlockTabs: tabs });
+    await pushUnlock(tab.id, info.checked);
+  } else if (info.menuItemId === MENU.site && host) {
+    cfg.hosts = info.checked ? [...new Set([...cfg.hosts, host])] : cfg.hosts.filter((h) => h !== host);
+    const tabs = await getTabs();
+    delete tabs[tab.id]; // ручной выбор для вкладки больше не нужен: решает список сайтов
+    await chrome.storage.session.set({ unlockTabs: tabs });
+    await chrome.storage.local.set({ unlock: cfg });
+    await pushUnlock(tab.id, null);
+  } else if (info.menuItemId === MENU.clean) {
+    await chrome.storage.local.set({ unlock: { ...cfg, cleanCopy: info.checked } });
+  } else if (info.menuItemId === MENU.plain) {
+    await chrome.storage.local.set({ unlock: { ...cfg, plainCopy: info.checked } });
+  }
+  refreshMenu(tab);
+}
+chrome.contextMenus.onClicked.addListener(onMenuClick);
+
 // Скачивание из панели над видео → Загрузки/<название вкладки>/<файл>
 function sanitize(s, max = 100) {
   s = String(s || '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*~]/g, '_').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '');
@@ -63,6 +154,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'ig-prog') { igAddProgressive(sender.tab?.id, msg.urls).then(() => reply({ ok: true })); return true; }
   if (msg?.type === 'ig-resolve') { igResolve(sender.tab?.id, msg.duration).then(reply); return true; }
   if (msg?.type === 'options') { chrome.runtime.openOptionsPage(); return; }
+  if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
   if (msg?.type === 'ytdlp') {
     const tabId = sender.tab?.id;
     const frameId = sender.frameId || 0;

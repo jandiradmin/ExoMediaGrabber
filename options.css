@@ -29,3 +29,7 @@ output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums;
 #keyHint { margin: 4px 0 6px; font-size: 13px; color: var(--muted); } #keyHint.warn { color: var(--warn); }
 #saved, #ver { color: var(--muted); font-size: 13px; }
 footer { display: flex; justify-content: space-between; align-items: center; }
+.hosts { display: flex; flex-wrap: wrap; gap: 6px; }
+.hosts:empty::before { content: 'Пока нет'; color: var(--muted); }
+#addHost { justify-content: flex-start; gap: 8px; }
+#host { flex: 1; max-width: 280px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }

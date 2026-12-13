@@ -18,6 +18,18 @@
     </section>
 
     <section>
+      <h2>Правая кнопка и копирование</h2>
+      <label class="row"><span>Чистое копирование<small>В буфер попадает только выделенный текст: сайт не допишет «Подробнее: https://…». В полях ввода и редакторах (Google Docs, Figma, редакторы кода) не вмешивается</small></span><input type="checkbox" data-s="unlock.cleanCopy"></label>
+      <div class="sub" data-if="unlock.cleanCopy">
+        <label class="row"><span>Копировать без форматирования<small>Только текст, без шрифтов, ссылок и картинок</small></span><input type="checkbox" data-s="unlock.plainCopy"></label>
+      </div>
+      <label class="row"><span>Прозрачные слои не мешают<small>Если сайт закрыл картинку или видео невидимым блоком, правый клик всё равно покажет «Сохранить картинку как…»</small></span><input type="checkbox" data-s="unlock.overlays"></label>
+      <div class="row"><span>Правая кнопка всегда разрешена на сайтах<small>Для одной вкладки: правый клик по иконке расширения → «Разрешить правую кнопку». Там же «Всегда на этом сайте»</small></span></div>
+      <div class="hosts" id="hosts"></div>
+      <form class="row" id="addHost"><input type="text" id="host" placeholder="example.com" aria-label="Сайт" autocomplete="off" spellcheck="false"><button>Добавить</button></form>
+    </section>
+
+    <section>
       <h2>YouTube: главная страница</h2>
       <label class="row"><span>Своя сетка</span><input type="checkbox" data-s="youtube.grid"></label>
       <div class="sub" data-if="youtube.grid">

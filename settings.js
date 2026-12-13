@@ -11,6 +11,8 @@ var MG_DEFAULTS = {
   buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'ru-RU-SvetlanaNeural-Female', whisper: 'medium', original: 25 },
+  // Правая кнопка и копирование: hosts — сайты, где правая кнопка разрешена всегда
+  unlock: { hosts: [], cleanCopy: false, plainCopy: false, overlays: true },
 };
 var MG_MAC = /Mac/i.test(navigator.platform);
 // Программа для кнопки ▶: на Mac — IINA, на Windows — PotPlayer. null — в этой системе открывать нечем.

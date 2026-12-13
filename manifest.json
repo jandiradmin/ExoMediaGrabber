@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Media Grabber",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Находит картинки, видео, аудио и файлы на странице, показывает превью и сохраняет выбранное в папку с названием страницы.",
   "permissions": [
     "activeTab",
@@ -10,7 +10,8 @@
     "storage",
     "webRequest",
     "offscreen",
-    "nativeMessaging"
+    "nativeMessaging",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -31,6 +32,18 @@
       "all_frames": true,
       "match_about_blank": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "settings.js",
+        "unlock.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
     },
     {
       "matches": [

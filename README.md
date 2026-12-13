@@ -22,6 +22,7 @@ To update, unzip the new version into the same folder and press ⟳ on the exten
 |---|---|---|---|
 | Finding and saving files from a page, Instagram | yes | yes | yes |
 | YouTube: grid, quality, volume, speed | yes | yes | yes |
+| Right-click unlock, clean copy | yes | yes | yes |
 | ▶ "Open in player" button | [IINA](https://iina.io) | [PotPlayer](https://potplayer.tv) | — |
 | yt-dlp button | yes | not yet | not yet |
 | Russian dubbing | yes | not yet | not yet |
@@ -47,6 +48,15 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 - The best available quality is switched on automatically; volume and speed are remembered for the next videos.
 
 Buttons, steps, keys, quality and the player are configured on the settings page.
+
+**Right-click and clean copy.** Right-click the extension icon:
+- **Разрешить правую кнопку (эта вкладка)** — allow right-click on this tab: the site can no longer block the context menu, text selection,
+  dragging and copying. It applies at once, without reloading. If an image or video is covered by an invisible layer,
+  right-click still offers "Save image as…" / "Copy video address".
+- **Всегда на этом сайте** — always on this site; the list of sites is on the settings page.
+- **Чистое копирование** — clean copy: the clipboard gets exactly the selected text, the site can't append "Read more at https://…".
+  Input fields and editors (Google Docs, Figma, code editors) are left alone.
+- **Копировать без форматирования** — copy as plain text only.
 
 ## yt-dlp button (macOS)
 Saves the video of the current page with [yt-dlp](https://github.com/yt-dlp/yt-dlp) to `~/Downloads/<page title>/`.

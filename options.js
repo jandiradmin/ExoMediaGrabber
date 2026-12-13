@@ -39,7 +39,30 @@ function render() {
   $('#playerSite').hidden = !p?.site;
   if (p?.site) Object.assign($('#playerSite'), { href: p.site, textContent: `Скачать ${p.name}` });
   renderKeys();
+  renderHosts();
 }
+
+// ---- сайты, где правая кнопка разрешена всегда
+function renderHosts() {
+  $('#hosts').replaceChildren(...cfg.unlock.hosts.map((h) => {
+    const b = document.createElement('button');
+    b.className = 'key';
+    b.textContent = h;
+    b.ariaLabel = b.title = `Убрать ${h}`;
+    b.onclick = () => { cfg.unlock.hosts = cfg.unlock.hosts.filter((x) => x !== h); save('unlock'); renderHosts(); };
+    return b;
+  }));
+}
+$('#addHost').onsubmit = (e) => {
+  e.preventDefault();
+  let h = $('#host').value.trim().toLowerCase();
+  try { h = new URL(/^[a-z]+:/.test(h) ? h : `https://${h}`).hostname; } catch { h = ''; }
+  if (!h) return;
+  if (!cfg.unlock.hosts.includes(h)) cfg.unlock.hosts = [...cfg.unlock.hosts, h];
+  $('#host').value = '';
+  save('unlock');
+  renderHosts();
+};
 
 document.addEventListener('input', (e) => {
   const el = e.target;
