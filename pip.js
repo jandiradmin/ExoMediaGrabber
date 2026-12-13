@@ -9,12 +9,13 @@
 
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
+  let auto = true;              // открывать окно само при уходе с вкладки
   let size = null;              // { width, height } последнего окна
-  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; replace = mgMerge('pip', r.pip).replace; }, () => {});
+  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; ({ replace, auto } = mgMerge('pip', r.pip)); syncAuto(); }, () => {});
   chrome.storage.onChanged.addListener((c) => {
     if (c.youtube) cfg = mgMerge('youtube', c.youtube.newValue);
     if (c.pipSize) size = c.pipSize.newValue || null;
-    if (c.pip) replace = mgMerge('pip', c.pip.newValue).replace;
+    if (c.pip) { ({ replace, auto } = mgMerge('pip', c.pip.newValue)); syncAuto(); }
   });
 
   const canDoc = () => 'documentPictureInPicture' in window && window === window.top;
@@ -107,6 +108,8 @@
       video.pause(); // сайт уже перестроил страницу — вернуть некуда
     }
     win = null;
+    autoOpened = false;
+    syncAuto();
     dispatchEvent(new Event('mg-pip-closed')); // pip-hook.js: окно сайта больше не открыто
   }
 
@@ -267,7 +270,7 @@
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
     }
   }
-  window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement };
+  window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement, autoState: () => ({ handlerOn, noHandler, autoOpened }), autoOpen };
 
   // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
   addEventListener('mg-pip-request', (e) => {
@@ -277,6 +280,38 @@
     open(v);
   }, true);
   addEventListener('mg-pip-exit', () => win?.close());
+
+  // ---- уход с вкладки. Браузер с автоматической картинкой в картинке вызывает обработчик
+  // «enterpictureinpicture» и разрешает открыть окно без клика. Обработчик есть, только пока видео играет,
+  // иначе браузер открывал бы окно и для стоящего на паузе. При возвращении на вкладку окно закрывается.
+  let autoOpened = false;
+  let handlerOn = false;
+  let noHandler = false; // браузер не знает такого действия — пробуем открыть при скрытии вкладки
+  const playing = () => [...document.querySelectorAll('video')]
+    .find((v) => !v.paused && !v.ended && v.readyState > 2 && v.getBoundingClientRect().width >= 160);
+  async function autoOpen() {
+    const v = playing();
+    if (!v || win) return;
+    const r = await open(v);
+    if (r.ok && win) autoOpened = true;
+  }
+  function syncAuto() {
+    if (window !== window.top || !navigator.mediaSession || noHandler) return;
+    const want = replace && auto && canDoc() && !win && !!playing();
+    if (want === handlerOn) return;
+    try {
+      navigator.mediaSession.setActionHandler('enterpictureinpicture', want ? autoOpen : null);
+      handlerOn = want;
+    } catch { noHandler = true; }
+  }
+  for (const t of ['play', 'playing', 'pause', 'ended', 'emptied']) addEventListener(t, syncAuto, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (autoOpened) win?.close();
+    } else if (noHandler && replace && auto) {
+      autoOpen(); // сработает, только если браузер ещё считает недавний клик по странице
+    }
+  });
 
   // Alt/⌥ + P на странице: картинка в картинке для главного видео
   addEventListener('keydown', (e) => {
