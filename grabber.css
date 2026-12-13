@@ -147,6 +147,21 @@ main { padding: 16px 20px; }
 .card:hover .meta .btns { opacity: 1; }
 .meta button { padding: 1px 6px; font-size: 12px; border-radius: 6px; }
 
+/* Список: только ссылки, без превью */
+.url { display: none; }
+body.list .grid { grid-template-columns: 1fr; gap: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+body.list .card { display: flex; align-items: center; gap: 10px; padding: 3px 12px; border: 0; border-radius: 0; border-bottom: 1px solid var(--border); }
+body.list .card:last-child { border-bottom: 0; }
+body.list .card:hover { border-color: var(--border); background: var(--bg); }
+body.list .card.sel { box-shadow: none; background: var(--accent-soft); }
+body.list .thumb, body.list .name { display: none; }
+body.list .tick { position: static; flex: none; width: 16px; height: 16px; font-size: 10px; background: transparent; border-color: var(--muted); }
+body.list .badge { position: static; flex: none; min-width: 46px; text-align: center; background: var(--thumb); color: var(--muted); }
+body.list .info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 0; }
+body.list .url { display: block; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); font-size: 13px; line-height: 24px; }
+body.list .meta { margin-top: 0; flex: none; }
+body.list .meta .m { max-width: 220px; }
+
 /* Footer */
 .bottom {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;

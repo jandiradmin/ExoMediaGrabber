@@ -6,10 +6,11 @@ const TYPES = [
   { id: 'audio', label: 'Аудио', icon: '🎵' },
   { id: 'doc', label: 'Документы', icon: '📄' },
   { id: 'stream', label: 'Стримы', icon: '📡' },
+  { id: 'link', label: 'Ссылки', icon: '🔗' }, // все остальные ссылки страницы
 ];
 const TYPE_ORDER = Object.fromEntries(TYPES.map((t, i) => [t.id, i]));
-const SUBDIR = { image: 'images', video: 'video', audio: 'audio', doc: 'documents', stream: 'streams' };
-const DEFAULT_EXT = { image: 'jpg', video: 'mp4', audio: 'mp3', doc: 'bin', stream: 'm3u8' };
+const SUBDIR = { image: 'images', video: 'video', audio: 'audio', doc: 'documents', stream: 'streams', link: 'links' };
+const DEFAULT_EXT = { image: 'jpg', video: 'mp4', audio: 'mp3', doc: 'bin', stream: 'm3u8', link: 'html' };
 const KNOWN_EXT = new Set(('jpg jpeg jfif png gif webp avif svg bmp ico tif tiff heic mp4 webm mov m4v mkv avi ogv flv 3gp wmv ' +
   'mp3 wav ogg oga m4a aac flac opus weba mid midi pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt csv epub ' +
   'zip rar 7z tar gz tgz bz2 apk exe dmg iso psd ai torrent m3u8 mpd').split(' '));
@@ -29,7 +30,8 @@ const state = {
   items: [],          // все найденные элементы
   visible: [],        // после фильтров, в порядке отображения
   selected: new Set(),// url
-  types: new Set(TYPES.map((t) => t.id)),
+  types: new Set(TYPES.map((t) => t.id).filter((id) => id !== 'link')), // ссылки — по клику на чип
+  view: 'grid',       // grid — плитки с превью, list — список ссылок
   q: '', minW: 0, minH: 0, sort: 'order',
   anchor: null,       // для shift-клика
   folderEdited: false,
@@ -263,6 +265,11 @@ function makeCard(it) {
     ${playable && player ? `<button data-act="iina" title="Открыть в ${player.name}">▶</button>` : ''}
     <button data-act="open" title="Открыть в новой вкладке">↗</button>
     <button data-act="copy" title="Копировать ссылку">⧉</button></span></div>`;
+  const urlLine = document.createElement('div');
+  urlLine.className = 'url';
+  urlLine.textContent = it.url.startsWith('data:') ? it.name : it.url;
+  urlLine.title = it.alt || '';
+  info.prepend(urlLine);
   info.querySelector('.name').textContent = it.name;
   info.querySelector('.name').title = it.url.startsWith('data:') ? it.name : it.url;
 
@@ -280,13 +287,13 @@ function updateMeta(it) {
   if (it.inPlayer) parts.push('▶ в плеере');
   if (it.w && it.h) parts.push(`${it.w}×${it.h}`);
   if (it.size) parts.push(fmtBytes(it.size));
-  if (!parts.length) parts.push(TYPES.find((t) => t.id === it.kind)?.label || '');
+  if (!parts.length) parts.push(it.kind === 'link' && it.alt ? it.alt : TYPES.find((t) => t.id === it.kind)?.label || '');
   card.querySelector('.m').textContent = parts.join(' · ');
 }
 
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) {
-    if (!e.isIntersecting) continue;
+    if (!e.isIntersecting || state.view === 'list') continue; // в списке превью не грузим
     const v = e.target.querySelector('video');
     if (v && v.preload === 'none') { v.preload = 'metadata'; v.load(); }
     io.unobserve(e.target);
@@ -347,12 +354,16 @@ function visibleSelected() {
   return state.visible.filter((it) => state.selected.has(it.url));
 }
 
+// Ссылки на страницы не скачиваем: их можно только скопировать
+const downloadable = () => visibleSelected().filter((it) => it.kind !== 'link');
+function onlyLinksToast() { toast('Ссылки на страницы не скачиваются, их можно скопировать: «Копировать ссылки»'); }
+
 function updateSelectionUI() {
   for (const [url, card] of cards) card.classList.toggle('sel', state.selected.has(url));
   const n = visibleSelected().length;
   const hidden = state.selected.size - n;
   $('#count').textContent = `Выбрано: ${n} из ${state.visible.length}` + (hidden > 0 ? ` (+${hidden} скрыто)` : '');
-  const disabled = !n || state.busy;
+  const disabled = !downloadable().length || state.busy;
   $('#download').disabled = disabled;
   $('#saveDir').disabled = disabled;
   $('#copyLinks').disabled = !n;
@@ -429,6 +440,15 @@ $('#sort').onchange = (e) => { state.sort = e.target.value; applyFilter(); save(
 $('#zoom').oninput = (e) => { document.documentElement.style.setProperty('--card', `${e.target.value}px`); save(); };
 $('#folder').oninput = () => { state.folderEdited = true; };
 $('#byType').onchange = save;
+function setView(v) {
+  state.view = v;
+  document.body.classList.toggle('list', v === 'list');
+  $('#view').textContent = v === 'list' ? '▦ Плитки' : '☰ Список';
+  $('#view').title = v === 'list' ? 'Показать превью плитками' : 'Показать только ссылки, без превью';
+  $('#zoom').hidden = v === 'list';
+  if (v === 'grid') for (const c of cards.values()) if (c.querySelector('video[preload=none]')) io.observe(c);
+}
+$('#view').onclick = () => { setView(state.view === 'list' ? 'grid' : 'list'); save(); };
 chrome.storage.local.get('overlay').then((r) => { $('#overlay').checked = r.overlay !== false; });
 if (!MG_MAC) $('#ytdlp').hidden = $('#dub').hidden = true; // посредник yt-dlp пока есть только для macOS
 $('#overlay').onchange = (e) => chrome.storage.local.set({ overlay: e.target.checked });
@@ -437,7 +457,7 @@ $('#options').onclick = () => chrome.runtime.openOptionsPage();
 
 function save() {
   chrome.storage.local.set({
-    prefs: { minW: state.minW, minH: state.minH, sort: state.sort, zoom: $('#zoom').value, byType: $('#byType').checked },
+    prefs: { minW: state.minW, minH: state.minH, sort: state.sort, zoom: $('#zoom').value, view: state.view, byType: $('#byType').checked },
   });
 }
 async function loadPrefs() {
@@ -448,6 +468,7 @@ async function loadPrefs() {
   $('#sort').value = state.sort;
   if (prefs.zoom) { $('#zoom').value = prefs.zoom; document.documentElement.style.setProperty('--card', `${prefs.zoom}px`); }
   $('#byType').checked = !!prefs.byType;
+  setView(prefs.view === 'list' ? 'list' : 'grid');
 }
 
 // ---------------------------------------------------------------- сохранение
@@ -469,8 +490,8 @@ function folderName() {
 
 // Вариант 1: через chrome.downloads → ~/Downloads/<папка>/...
 $('#download').onclick = async () => {
-  const list = visibleSelected();
-  if (!list.length) return;
+  const list = downloadable();
+  if (!list.length) { onlyLinksToast(); return; }
   const folder = folderName();
   const byType = $('#byType').checked;
   const used = new Set();
@@ -496,8 +517,8 @@ $('#download').onclick = async () => {
 
 // Вариант 2: File System Access API → любая выбранная папка/<папка>/...
 $('#saveDir').onclick = async () => {
-  const list = visibleSelected();
-  if (!list.length) return;
+  const list = downloadable();
+  if (!list.length) { onlyLinksToast(); return; }
   let root;
   try {
     root = await window.showDirectoryPicker({ id: 'media-grabber', mode: 'readwrite', startIn: 'downloads' });

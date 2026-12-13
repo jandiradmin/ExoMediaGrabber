@@ -40,7 +40,11 @@
     const isData = url.startsWith('data:');
     if (isData && url.length < 400) return; // 1×1 заглушки lazy-load
     const ext = extOf(url);
-    const k = kind || (isData ? dataKind(url) : null) || BY_EXT[ext];
+    let k = kind || (isData ? dataKind(url) : null) || BY_EXT[ext];
+    const { fallback, ...rest } = extra;
+    extra = rest;
+    // Обычная ссылка (страница, а не файл). Якоря на эту же страницу пропускаем
+    if (!k && fallback === 'link' && /^https?:/i.test(url) && url.split('#')[0] !== location.href.split('#')[0]) k = 'link';
     if (!k) return;
     const prev = items.get(url);
     if (prev) {
@@ -113,7 +117,7 @@
     } else if (tag === 'AUDIO') {
       add(el.currentSrc || el.src, 'audio');
     } else if (tag === 'A' || tag === 'AREA') {
-      add(el.href, null, { alt: (el.textContent || '').trim().slice(0, 80) });
+      add(el.href, null, { alt: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80), fallback: 'link' });
     } else if (tag === 'EMBED') {
       add(el.src, null);
     } else if (tag === 'OBJECT') {
