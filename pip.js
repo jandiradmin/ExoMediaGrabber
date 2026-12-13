@@ -75,7 +75,7 @@
         <span class="time"></span><span class="grow"></span>
         <button data-a="mute" title="Без звука (M). Колесо мыши над окном — громкость"></button>
         <input class="vol" type="range" min="0" max="100" aria-label="Громкость">
-        <button data-a="speed" class="speed" title="Скорость. Ctrl/⌥ + колесо — быстрее/медленнее, клик — обычная"></button>
+        <button data-a="speed" class="speed" title="Скорость. [ ] или Ctrl/⌥ + колесо — медленнее/быстрее, клик — обычная"></button>
       </div>
     </div>
     <div class="osd"></div>`;
@@ -212,9 +212,35 @@
       else if (combo === 'ArrowUp') stepVolume(1);
       else if (combo === 'ArrowDown') stepVolume(-1);
       else if (combo === 'KeyM') video.muted = !video.muted;
+      else if (combo === 'BracketRight') stepRate(1);
+      else if (combo === 'BracketLeft') stepRate(-1);
+      else if (/^(Digit|Numpad)[0-3]$/.test(combo)) scale(Number(combo.slice(-1)));
       else done = false;
       if (done) e.preventDefault();
     });
+
+    // 1 / 2 / 3 — маленькое, среднее, большое окно; 0 — родной размер видео (не больше экрана).
+    // Угол окна, ближний к краю экрана, остаётся на месте, чтобы окно не уезжало за край.
+    const WIDTHS = [0, 480, 720, 1080];
+    function scale(n) {
+      const s = w.screen;
+      const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
+      const fw = w.outerWidth - w.innerWidth, fh = w.outerHeight - w.innerHeight;
+      const maxW = s.availWidth - fw - 20, maxH = s.availHeight - fh - 20;
+      let width = Math.min(n ? WIDTHS[n] : video.videoWidth || 640, maxW);
+      let height = Math.round(width * ratio);
+      if (height > maxH) { height = maxH; width = Math.round(height / ratio); }
+      const W = width + fw, H = height + fh;
+      const sx = s.availLeft ?? 0, sy = s.availTop ?? 0;
+      const right = w.screenX + w.outerWidth / 2 > sx + s.availWidth / 2;
+      const bottom = w.screenY + w.outerHeight / 2 > sy + s.availHeight / 2;
+      let left = right ? w.screenX + w.outerWidth - W : w.screenX;
+      let top = bottom ? w.screenY + w.outerHeight - H : w.screenY;
+      left = Math.round(Math.min(Math.max(left, sx), sx + s.availWidth - W));
+      top = Math.round(Math.min(Math.max(top, sy), sy + s.availHeight - H));
+      chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: { left, top, width: W, height: H } }).catch(() => {});
+      osd(n ? `Размер ${n}` : 'Размер видео');
+    }
 
     // Кнопки прячутся, когда мышь неподвижна и видео играет
     let idleTimer;

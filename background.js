@@ -108,10 +108,13 @@ chrome.contextMenus.onClicked.addListener(onMenuClick);
 
 // Окно «картинка в картинке» (pip.js): ставим туда, где оно было в прошлый раз, хоть на другой экран.
 // Окно видно в chrome.windows как обычное; находим его по месту и размеру, которые сообщил pip.js.
-async function placePip({ x, y, w, h }) {
-  const { pipPos, pipSize } = await chrome.storage.local.get(['pipPos', 'pipSize']);
-  // размер — с рамкой (pip.js сохраняет outerWidth/outerHeight), requestWindow же принимает размер без неё
-  const want = { ...(pipPos && { left: pipPos.left, top: pipPos.top }), ...(pipSize && { width: pipSize.width, height: pipSize.height }) };
+async function placePip({ x, y, w, h, bounds }) {
+  let want = bounds; // клавиши 1/2/3/0 в окне: новый размер и место
+  if (!want) {
+    const { pipPos, pipSize } = await chrome.storage.local.get(['pipPos', 'pipSize']);
+    // размер — с рамкой (pip.js сохраняет outerWidth/outerHeight), requestWindow же принимает размер без неё
+    want = { ...(pipPos && { left: pipPos.left, top: pipPos.top }), ...(pipSize && { width: pipSize.width, height: pipSize.height }) };
+  }
   if (!Object.keys(want).length) return;
   for (let i = 0; i < 5; i++) {
     const win = (await chrome.windows.getAll()).find((v) => v.left === x && v.top === y && v.width === w && v.height === h);
