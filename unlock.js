@@ -128,6 +128,14 @@
   const COPY_KEYS = /^(KeyC|KeyA|KeyX)$/;
   function guard(e) {
     if (e.type === 'copy' && cleanCopy(e)) return;
+    // Некоторые сайты (filmix и другие на DLE) по Ctrl/⌘+C, ещё до копирования, вставляют в страницу
+    // «Смотреть подробнее: …» и растягивают на него выделение. Не даём их обработчику клавиш сработать;
+    // само копирование браузер выполнит как обычно.
+    if (e.type === 'keydown' && S.cfg.cleanCopy && e.code === 'KeyC' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
+      && !getSelection()?.isCollapsed && !inEditor(e)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     // картинки под слоями ищем всегда (если не выключено в настройках), меню сайта при этом не трогаем
     if (e.type === 'mousedown' && e.button === 2) clickThrough(e);
     if (e.type === 'contextmenu' && (lifted.length || ghost)) { clearTimeout(liftTimer); liftTimer = setTimeout(restore, 300); }
