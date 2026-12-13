@@ -20,6 +20,14 @@
     </section>
 
     <section>
+      <h2>Скачивание со страницы результатов</h2>
+      <label class="row"><span>Файлов одновременно<small>Некоторые сайты обрывают или блокируют скачивание, если тянуть много файлов разом. Тогда поставьте 1–2</small></span>
+        <select data-s="downloads.parallel" data-num><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></label>
+      <label class="row"><span>Пауза после каждого файла</span>
+        <select data-s="downloads.delay" data-num><option value="0">Без паузы</option><option value="0.5">0,5 с</option><option value="1">1 с</option><option value="2">2 с</option><option value="5">5 с</option><option value="10">10 с</option></select></label>
+    </section>
+
+    <section>
       <h2>Правая кнопка и копирование</h2>
       <label class="row"><span>Чистое копирование<small>В буфер попадает только выделенный текст: сайт не допишет «Подробнее: https://…». В полях ввода и редакторах (Google Docs, Figma, редакторы кода) не вмешивается</small></span><input type="checkbox" data-s="unlock.cleanCopy"></label>
       <div class="sub" data-if="unlock.cleanCopy">

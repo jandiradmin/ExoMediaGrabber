@@ -69,8 +69,11 @@
       <input id="folder" spellcheck="false">
     </label>
     <label class="check-inline"><input type="checkbox" id="byType"> подпапки по типам</label>
+    <label class="check-inline" title="Сколько файлов качать одновременно. Если сайт обрывает или блокирует скачивание, поставьте меньше; паузу между файлами можно задать в настройках">одновременно
+      <select id="parallel"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></label>
     <div class="progress" id="progress" hidden><div class="bar"><i></i></div><span></span></div>
     <div class="actions">
+      <button id="stop" hidden>Остановить</button>
       <button id="copyLinks" title="Скопировать ссылки выбранных файлов">Копировать ссылки</button>
       <button id="saveDir" title="Выбрать любую папку на диске — внутри будет создана папка с названием страницы">Сохранить в папку…</button>
       <button id="download" class="primary" title="Сохранить в Загрузки/&lt;название страницы&gt;/">Скачать в «Загрузки»</button>

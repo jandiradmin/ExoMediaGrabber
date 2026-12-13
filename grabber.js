@@ -479,12 +479,48 @@ function progress(done, total, label = '') {
   p.querySelector('span').textContent = total ? `${done}/${total} ${label}` : '';
 }
 
-function setBusy(b) { state.busy = b; updateSelectionUI(); $('#rescan').disabled = b; }
+function setBusy(b) {
+  state.busy = b; updateSelectionUI(); $('#rescan').disabled = b;
+  Object.assign($('#stop'), { hidden: !b, disabled: false, textContent: 'Остановить' });
+}
 
 function folderName() {
   const f = sanitize($('#folder').value, 100);
   $('#folder').value = f;
   return f;
+}
+
+// ---- очередь: многие сайты режут или банят, если тянуть много файлов разом.
+// Одновременно качается dl.parallel файлов, после каждого — пауза dl.delay секунд.
+let dl = mgMerge('downloads');
+chrome.storage.local.get('downloads').then((r) => { dl = mgMerge('downloads', r.downloads); $('#parallel').value = dl.parallel; });
+chrome.storage.onChanged.addListener((c) => { if (c.downloads) { dl = mgMerge('downloads', c.downloads.newValue); $('#parallel').value = dl.parallel; } });
+$('#parallel').onchange = (e) => { dl = { ...dl, parallel: Number(e.target.value) }; chrome.storage.local.set({ downloads: dl }); };
+$('#stop').onclick = () => { state.stop = true; $('#stop').disabled = true; $('#stop').textContent = 'Останавливаю…'; };
+
+async function runQueue(list, job) {
+  state.stop = false;
+  const queue = [...list];
+  const worker = async () => {
+    while (queue.length && !state.stop) {
+      await job(queue.shift());
+      if (queue.length && dl.delay && !state.stop) await new Promise((r) => setTimeout(r, dl.delay * 1000));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(dl.parallel, list.length)) }, worker));
+  return queue.length; // сколько не начато из-за остановки
+}
+
+// Ждём, пока браузер докачает файл (или прервёт): иначе очередь ничего бы не ограничивала
+function finished(id) {
+  return new Promise((resolve) => {
+    const check = (d) => {
+      const s = d.state?.current ?? d.state;
+      if (d.id === id && (s === 'complete' || s === 'interrupted')) { chrome.downloads.onChanged.removeListener(check); resolve(s === 'complete'); }
+    };
+    chrome.downloads.onChanged.addListener(check);
+    chrome.downloads.search({ id }).then(([d]) => d && check(d));
+  });
 }
 
 // Вариант 1: через chrome.downloads → ~/Downloads/<папка>/...
@@ -494,23 +530,23 @@ $('#download').onclick = async () => {
   const folder = folderName();
   const byType = $('#byType').checked;
   const used = new Set();
-  let ok = 0, fail = 0;
+  let ok = 0, fail = 0, done = 0;
   setBusy(true);
   progress(0, list.length);
-  for (const [i, it] of list.entries()) {
+  const left = await runQueue(list, async (it) => {
     const dir = byType ? `${folder}/${SUBDIR[it.kind]}` : folder;
     const path = uniquePath(dir, fileName(it, it.mime), used);
     try {
-      await chrome.downloads.download({ url: it.url, filename: path, conflictAction: 'uniquify', saveAs: false });
-      ok++;
+      const id = await chrome.downloads.download({ url: it.url, filename: path, conflictAction: 'uniquify', saveAs: false });
+      if (await finished(id)) ok++; else fail++;
     } catch (e) {
       console.warn('download failed', it.url, e);
       fail++;
     }
-    progress(i + 1, list.length, 'поставлено в очередь');
-  }
+    progress(++done, list.length, 'скачано');
+  });
   setBusy(false);
-  toast(`Отправлено в загрузки: ${ok}${fail ? `, ошибок: ${fail}` : ''} → Загрузки/${folder}/`, 4000);
+  toast(`Скачано: ${ok}${fail ? `, ошибок: ${fail}` : ''}${left ? `, остановлено, не начато: ${left}` : ''} → Загрузки/${folder}/`, 5000);
   setTimeout(() => progress(0, 0), 3000);
 };
 
@@ -528,7 +564,7 @@ $('#saveDir').onclick = async () => {
   const folder = folderName();
   const byType = $('#byType').checked;
   setBusy(true);
-  let ok = 0, fail = 0, done = 0;
+  let ok = 0, fail = 0, done = 0, left = 0;
   const failed = [];
   try {
     const base = await root.getDirectoryHandle(folder, { create: true });
@@ -543,10 +579,7 @@ $('#saveDir').onclick = async () => {
     const exists = async (dir, name) => { try { await dir.getFileHandle(name); return true; } catch { return false; } };
 
     progress(0, list.length);
-    const queue = [...list];
-    const worker = async () => {
-      while (queue.length) {
-        const it = queue.shift();
+    left = await runQueue(list, async (it) => {
         try {
           const res = await fetch(it.url, { credentials: 'include' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -570,14 +603,12 @@ $('#saveDir').onclick = async () => {
           fail++;
         }
         progress(++done, list.length, 'сохранено');
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
+    });
   } catch (e) {
     toast(`Ошибка: ${e.message}`, 5000);
   }
   setBusy(false);
-  toast(`Сохранено: ${ok}${fail ? `, ошибок: ${fail} (попробуйте «Скачать в Загрузки» для них)` : ''} → ${root.name}/${folder}/`, 5000);
+  toast(`Сохранено: ${ok}${fail ? `, ошибок: ${fail} (попробуйте «Скачать в Загрузки» для них)` : ''}${left ? `, остановлено, не начато: ${left}` : ''} → ${root.name}/${folder}/`, 5000);
   if (failed.length) {
     // оставляем выбранными только неудачные — удобно повторить другим способом
     state.selected = new Set(failed.map((i) => i.url));
