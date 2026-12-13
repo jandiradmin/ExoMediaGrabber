@@ -235,6 +235,20 @@
         chrome.storage.local.set({ pipSize: size }).catch(() => {});
       }, 400);
     });
+
+    // Место окна. Сама страница сдвинуть окно не может (moveTo не работает), а браузер место не запоминает,
+    // поэтому ставит окно background.js через chrome.windows, а здесь следим, куда его перетащили.
+    chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight }).catch(() => {});
+    let last = '';
+    const track = setInterval(() => {
+      const pos = { left: w.screenX, top: w.screenY };
+      const key = `${pos.left},${pos.top}`;
+      if (!last) { last = key; return; } // первая точка — до того, как окно поставили на место
+      if (key === last) return;
+      last = key;
+      chrome.storage.local.set({ pipPos: pos }).catch(() => {});
+    }, 700);
+    cur.off.push(() => clearInterval(track));
     w.addEventListener('pagehide', restore, { once: true });
   }
 

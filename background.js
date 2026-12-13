@@ -106,6 +106,20 @@ async function onMenuClick(info, tab) {
 }
 chrome.contextMenus.onClicked.addListener(onMenuClick);
 
+// Окно «картинка в картинке» (pip.js): ставим туда, где оно было в прошлый раз, хоть на другой экран.
+// Окно видно в chrome.windows как обычное; находим его по месту и размеру, которые сообщил pip.js.
+async function placePip({ x, y, w, h }) {
+  const { pipPos, pipSize } = await chrome.storage.local.get(['pipPos', 'pipSize']);
+  // размер — с рамкой (pip.js сохраняет outerWidth/outerHeight), requestWindow же принимает размер без неё
+  const want = { ...(pipPos && { left: pipPos.left, top: pipPos.top }), ...(pipSize && { width: pipSize.width, height: pipSize.height }) };
+  if (!Object.keys(want).length) return;
+  for (let i = 0; i < 5; i++) {
+    const win = (await chrome.windows.getAll()).find((v) => v.left === x && v.top === y && v.width === w && v.height === h);
+    if (win) { await chrome.windows.update(win.id, want).catch(() => {}); return; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 // Скачивание из панели над видео → Загрузки/<название вкладки>/<файл>
 function sanitize(s, max = 100) {
   s = String(s || '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*~]/g, '_').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '');
@@ -164,6 +178,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     chrome.windows.update(sender.tab.windowId, { focused: true }).catch(() => {});
     return;
   }
+  if (msg?.type === 'pip-place') { placePip(msg); return; }
   if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
   if (msg?.type === 'ytdlp') {
     const tabId = sender.tab?.id;
