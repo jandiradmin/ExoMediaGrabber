@@ -4,7 +4,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const cfg = {};
 const BUTTONS = {
   iina: 'Открыть в плеере', dl: 'Скачать (прямая ссылка)', dla: 'Instagram: скачать со звуком', dlv: 'Instagram: скачать без звука',
-  ytdlp: 'Скачать через yt-dlp', dub: 'Дубляж', copy: 'Копировать ссылку', q: 'Качество видео (1080p)',
+  ytdlp: 'Скачать через yt-dlp', dub: 'Дубляж', pip: 'Картинка в картинке (Alt/⌥+P)', copy: 'Копировать ссылку', q: 'Качество видео (1080p)',
 };
 const MODS = MG_MAC ? { Ctrl: 'Ctrl', Alt: '⌥ Option', Shift: '⇧ Shift' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
 const MAC_ONLY = ['ytdlp', 'dub'];

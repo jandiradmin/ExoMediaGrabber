@@ -50,6 +50,10 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 
 Buttons, steps, keys, quality and the player are configured on the settings page.
 
+**Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
+seek, volume and speed controls; the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
+The window size is remembered.
+
 **Right-click and clean copy.** Right-click the extension icon:
 - **Разрешить правую кнопку (эта вкладка)** — allow right-click on this tab: the site can no longer block the context menu, text selection,
   dragging and copying. It applies at once, without reloading.

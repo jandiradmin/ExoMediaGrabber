@@ -40,6 +40,7 @@
       <button data-a="dlv" aria-label="Скачать без звука: только видеодорожка">${svg(`${DOWN_LEFT}<path d="M15.5 5.5l5 5m0-5-5 5"/>`)}</button>
       <button data-a="ytdlp" aria-label="Скачать через yt-dlp">${svg('<path d="M12 10v8m-3.2-3.2L12 18l3.2-3.2"/><path d="M7 17a4.5 4.5 0 0 1-.6-8.9A6 6 0 0 1 18 9.2 4 4 0 0 1 17.5 17"/>')}</button>
       <button data-a="dub" aria-label="Дубляж: скачать и озвучить по-русски (видео на английском)">${svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button>
+      <button data-a="pip" aria-label="Картинка в картинке (Alt/⌥+P)">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/>')}</button>
       <button data-a="copy" aria-label="Копировать ссылку">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
       <span class="q"></span>
     </div>
@@ -171,7 +172,7 @@
     q.textContent = v.videoHeight ? `${v.videoHeight}p` : '';
     const mode = modeOf(v);
     const only = { dl: 'direct', dla: 'ig', dlv: 'ig' }; // остальные кнопки есть для любого видео
-    const can = { iina: !!player, ytdlp: MG_MAC, dub: MG_MAC }; // посредник yt-dlp пока есть только для macOS
+    const can = { iina: !!player, ytdlp: MG_MAC, dub: MG_MAC, pip: !!window.__mgPip }; // посредник yt-dlp пока есть только для macOS
     let any = false;
     for (const b of root.querySelectorAll('button')) {
       const on = buttons[b.dataset.a] && can[b.dataset.a] !== false && (!only[b.dataset.a] || only[b.dataset.a] === mode);
@@ -289,6 +290,11 @@
     const v = current;
     if (a === 'ytdlp') { startYtdlp(v); return; }
     if (a === 'dub') { startYtdlp(v, 'dub'); return; }
+    if (a === 'pip') {
+      const r = await window.__mgPip?.open(v);
+      if (r && !r.ok) say(r.error); else hide();
+      return;
+    }
     try {
       const l = await linksFor(v);
       if (!l) {

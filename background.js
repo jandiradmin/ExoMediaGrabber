@@ -159,6 +159,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'ig-prog') { igAddProgressive(sender.tab?.id, msg.urls).then(() => reply({ ok: true })); return true; }
   if (msg?.type === 'ig-resolve') { igResolve(sender.tab?.id, msg.duration).then(reply); return true; }
   if (msg?.type === 'options') { chrome.runtime.openOptionsPage(); return; }
+  if (msg?.type === 'focus-tab' && sender.tab) {
+    chrome.tabs.update(sender.tab.id, { active: true }).catch(() => {});
+    chrome.windows.update(sender.tab.windowId, { focused: true }).catch(() => {});
+    return;
+  }
   if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
   if (msg?.type === 'ytdlp') {
     const tabId = sender.tab?.id;

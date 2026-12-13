@@ -8,7 +8,7 @@ var MG_DEFAULTS = {
     speed: true, speedStep: 0.1, wheelMods: ['Ctrl', 'Alt'],
     keysFaster: ['Ctrl+ArrowUp', 'Alt+ArrowUp'], keysSlower: ['Ctrl+ArrowDown', 'Alt+ArrowDown'], keysReset: [],
   },
-  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, copy: true, q: true },
+  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, pip: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'ru-RU-SvetlanaNeural-Female', whisper: 'medium', original: 25 },
   // Правая кнопка и копирование: hosts — сайты, где правая кнопка разрешена всегда

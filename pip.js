@@ -1,0 +1,279 @@
+'use strict';
+// Картинка в картинке. <video> переносится в окно Document Picture-in-Picture (плавает поверх всех программ),
+// где у него свои кнопки: ▶/⏸, перемотка, громкость, скорость. Колесо над окном меняет громкость,
+// с Ctrl/⌥ — скорость, даже когда браузер не впереди. Размер окна запоминается.
+// При закрытии видео возвращается на своё место на странице.
+// Если окно такого вида недоступно (фрейм, старый браузер), открывается обычная картинка в картинке Chrome.
+(() => {
+  if (window.__mgPip) return;
+
+  let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
+  let size = null;              // { width, height } последнего окна
+  chrome.storage.local.get(['youtube', 'pipSize']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; }, () => {});
+  chrome.storage.onChanged.addListener((c) => {
+    if (c.youtube) cfg = mgMerge('youtube', c.youtube.newValue);
+    if (c.pipSize) size = c.pipSize.newValue || null;
+  });
+
+  const canDoc = () => 'documentPictureInPicture' in window && window === window.top;
+  let win = null;  // окно PiP
+  let cur = null;  // { video, parent, next, off: [] }
+
+  const fmt = (s) => {
+    if (!Number.isFinite(s)) return '';
+    s = Math.floor(s);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  };
+  const rateText = (r) => `${String(Math.round(r * 100) / 100).replace('.', ',')}×`;
+
+  const ICON = {
+    play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+    pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+    vol: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5-5 5"/>',
+    back: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  };
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+  const CSS = `
+    html, body { margin:0; height:100%; background:#000; overflow:hidden; font:500 12px/1 system-ui,-apple-system,sans-serif; color:#fff; user-select:none; }
+    video { position:fixed !important; inset:0 !important; width:100% !important; height:100% !important; max-width:none !important; max-height:none !important;
+      object-fit:contain !important; transform:none !important; margin:0 !important; background:#000; }
+    .ctl { position:fixed; left:0; right:0; bottom:0; padding:22px 10px 8px; background:linear-gradient(transparent, rgba(0,0,0,.75));
+      transition:opacity .2s; z-index:2; }
+    body.idle .ctl, body.idle .top { opacity:0; }
+    body.idle { cursor:none; }
+    .row { display:flex; align-items:center; gap:6px; }
+    .grow { flex:1; }
+    button { all:unset; box-sizing:border-box; height:28px; min-width:28px; padding:0 5px; display:grid; place-items:center; border-radius:6px; cursor:pointer; color:#fff; }
+    button:hover { background:rgba(255,255,255,.18); }
+    input[type=range] { accent-color:#7c7cf0; margin:0; cursor:pointer; }
+    .seek { width:100%; display:block; margin-bottom:6px; }
+    .vol { width:70px; }
+    .time { font-variant-numeric:tabular-nums; opacity:.9; white-space:nowrap; }
+    .speed { font-variant-numeric:tabular-nums; font-weight:600; }
+    .top { position:fixed; top:6px; right:6px; z-index:2; transition:opacity .2s; }
+    .top button { background:rgba(0,0,0,.45); }
+    .osd { position:fixed; top:14%; left:50%; transform:translateX(-50%); padding:7px 14px; border-radius:8px; background:rgba(0,0,0,.65);
+      font:600 18px/1.2 system-ui,sans-serif; display:none; z-index:3; pointer-events:none; }
+    .big { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:1; }
+    .big svg { width:56px; height:56px; padding:14px; border-radius:50%; background:rgba(0,0,0,.5); display:none; }
+    body.paused .big svg { display:block; }
+    @media (max-width: 300px) { .vol, .time { display:none; } }`;
+
+  const HTML = `
+    <div class="big">${svg(ICON.play)}</div>
+    <div class="top"><button data-a="back" title="Вернуть видео на страницу">${svg(ICON.back)}</button></div>
+    <div class="ctl">
+      <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка">
+      <div class="row">
+        <button data-a="play" title="Пуск / пауза (пробел)"></button>
+        <span class="time"></span><span class="grow"></span>
+        <button data-a="mute" title="Без звука (M). Колесо мыши над окном — громкость"></button>
+        <input class="vol" type="range" min="0" max="100" aria-label="Громкость">
+        <button data-a="speed" class="speed" title="Скорость. Ctrl/⌥ + колесо — быстрее/медленнее, клик — обычная"></button>
+      </div>
+    </div>
+    <div class="osd"></div>`;
+
+  // Щелчок колеса — один шаг; у трекпада событий много, копим путь (как в youtube-player.js)
+  let acc = 0, lastWheel = 0;
+  function steps(e) {
+    const d = e.deltaY || e.deltaX;
+    const now = performance.now();
+    const fresh = now - lastWheel > 200 || Math.sign(d) !== Math.sign(acc || d);
+    lastWheel = now;
+    if (!d) return 0;
+    if (fresh) { acc = Math.sign(d) * 0.001; return -Math.sign(d); }
+    acc += e.deltaMode ? d * 40 : d;
+    if (Math.abs(acc) < 80) return 0;
+    acc = Math.sign(d) * 0.001;
+    return -Math.sign(d);
+  }
+
+  function restore() {
+    if (!cur) return;
+    const { video, parent, next, off } = cur;
+    cur = null;
+    off.forEach((f) => f());
+    if (parent?.isConnected) {
+      const wasPlaying = !video.paused;
+      parent.insertBefore(video, next?.parentNode === parent ? next : null);
+      if (wasPlaying) video.play().catch(() => {});
+    } else {
+      video.pause(); // сайт уже перестроил страницу — вернуть некуда
+    }
+    win = null;
+  }
+
+  async function openDoc(video) {
+    const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
+    const width = size?.width || 480;
+    const height = size?.height || Math.round(width * ratio);
+    const w = await window.documentPictureInPicture.requestWindow({ width, height });
+    win = w;
+    const d = w.document;
+    d.title = document.title;
+    const style = d.createElement('style');
+    style.textContent = CSS;
+    d.head.append(style);
+    d.body.innerHTML = HTML;
+    const wasPlaying = !video.paused;
+    cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
+    d.body.prepend(video);
+    if (wasPlaying) video.play().catch(() => {});
+
+    const $ = (s) => d.querySelector(s);
+    const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); cur.off.push(() => t.removeEventListener(type, fn, opt)); };
+
+    let osdTimer;
+    const osd = (text) => {
+      const el = $('.osd');
+      el.textContent = text;
+      el.style.display = 'block';
+      clearTimeout(osdTimer);
+      osdTimer = setTimeout(() => { el.style.display = 'none'; }, 900);
+    };
+
+    const render = () => {
+      $('[data-a=play]').innerHTML = svg(video.paused ? ICON.play : ICON.pause);
+      d.body.classList.toggle('paused', video.paused);
+      $('[data-a=mute]').innerHTML = svg(video.muted || !video.volume ? ICON.mute : ICON.vol);
+      $('.vol').value = video.muted ? 0 : Math.round(video.volume * 100);
+      $('[data-a=speed]').textContent = rateText(video.playbackRate);
+      const live = !Number.isFinite(video.duration);
+      $('.seek').hidden = live;
+      if (!live && !seeking) $('.seek').value = video.duration ? Math.round((video.currentTime / video.duration) * 1000) : 0;
+      $('.time').textContent = live ? 'эфир' : `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
+    };
+    let seeking = false;
+    for (const t of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange', 'durationchange', 'loadedmetadata']) on(video, t, render);
+    render();
+
+    const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
+    const setVolume = (v) => {
+      v = Math.min(100, Math.max(0, Math.round(v)));
+      video.volume = v / 100;
+      video.muted = v === 0;
+      osd(`Громкость ${v}%`);
+    };
+    const setRate = (r) => {
+      r = Math.min(4, Math.max(0.1, Math.round(r * 100) / 100));
+      video.playbackRate = r;
+      osd(`Скорость ${rateText(r)}`);
+    };
+    const stepVolume = (dir) => {
+      const now = video.muted ? 0 : video.volume * 100;
+      setVolume((Math.round(now / cfg.volStep) + dir) * cfg.volStep);
+    };
+    const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
+
+    on(d, 'click', (e) => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a === 'play') toggle();
+      else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; }
+      else if (a === 'speed') setRate(1);
+      else if (a === 'back') { chrome.runtime.sendMessage({ type: 'focus-tab' }).catch(() => {}); w.close(); }
+      else if (e.target === video) toggle();
+    });
+    on($('.seek'), 'input', () => {
+      seeking = true;
+      if (video.duration) video.currentTime = ($('.seek').value / 1000) * video.duration;
+    });
+    on($('.seek'), 'change', () => { seeking = false; });
+    on($('.vol'), 'input', () => setVolume(Number($('.vol').value)));
+
+    on(d, 'wheel', (e) => {
+      if (e.target.closest?.('input')) return; // над ползунками — их собственное поведение
+      e.preventDefault();
+      const dir = steps(e);
+      if (!dir) return;
+      // Ctrl/⌥/⇧ (и щипок трекпада) — скорость, просто колесо — громкость
+      if (e.ctrlKey || e.altKey || e.shiftKey) stepRate(dir); else stepVolume(dir);
+    }, { passive: false });
+
+    on(d, 'keydown', (e) => {
+      const combo = mgCombo(e);
+      if (!combo) return;
+      let done = true;
+      if (cfg.keysFaster.includes(combo)) stepRate(1);
+      else if (cfg.keysSlower.includes(combo)) stepRate(-1);
+      else if (cfg.keysReset.includes(combo)) setRate(1);
+      else if (combo === 'Space' || combo === 'KeyK') toggle();
+      else if (combo === 'ArrowLeft' || combo === 'KeyJ') video.currentTime -= combo === 'KeyJ' ? 10 : 5;
+      else if (combo === 'ArrowRight' || combo === 'KeyL') video.currentTime += combo === 'KeyL' ? 10 : 5;
+      else if (combo === 'ArrowUp') stepVolume(1);
+      else if (combo === 'ArrowDown') stepVolume(-1);
+      else if (combo === 'KeyM') video.muted = !video.muted;
+      else done = false;
+      if (done) e.preventDefault();
+    });
+
+    // Кнопки прячутся, когда мышь неподвижна и видео играет
+    let idleTimer;
+    const wake = () => {
+      d.body.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { if (!video.paused) d.body.classList.add('idle'); }, 2000);
+    };
+    on(d, 'mousemove', wake);
+    on(d, 'mouseleave', () => { if (!video.paused) d.body.classList.add('idle'); });
+    wake();
+
+    let sizeTimer;
+    on(w, 'resize', () => {
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(() => {
+        size = { width: w.outerWidth, height: w.outerHeight }; // requestWindow принимает размер с рамкой
+        chrome.storage.local.set({ pipSize: size }).catch(() => {});
+      }, 400);
+    });
+    w.addEventListener('pagehide', restore, { once: true });
+  }
+
+  // Самое подходящее видео страницы: играющее и крупное
+  function bestVideo() {
+    let best = null, score = 0;
+    for (const v of document.querySelectorAll('video')) {
+      const r = v.getBoundingClientRect();
+      const s = r.width * r.height * (v.paused ? 1 : 4) * (v.readyState ? 1 : 0.1);
+      if (s > score) { score = s; best = v; }
+    }
+    return best;
+  }
+
+  async function open(video = bestVideo()) {
+    if (!video) return { ok: false, error: 'На странице нет видео' };
+    if (win) { // повторное нажатие закрывает окно
+      const same = cur?.video === video;
+      win.close();
+      if (same) return { ok: true };
+    }
+    if (document.pictureInPictureElement) {
+      const same = document.pictureInPictureElement === video;
+      await document.exitPictureInPicture().catch(() => {});
+      if (same) return { ok: true };
+    }
+    try {
+      if (canDoc()) await openDoc(video);
+      else await video.requestPictureInPicture();
+      return { ok: true };
+    } catch (e) {
+      restore();
+      return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
+    }
+  }
+  window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement };
+
+  // Alt/⌥ + P на странице: картинка в картинке для главного видео
+  addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyP') return;
+    const t = e.composedPath()[0];
+    if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || '')) return;
+    if (!document.querySelector('video')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    open();
+  }, true);
+})();
