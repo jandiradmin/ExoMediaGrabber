@@ -11,7 +11,7 @@ var MG_DEFAULTS = {
   buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, pip: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'ru-RU-SvetlanaNeural-Female', whisper: 'medium', original: 25 },
-  pip: { replace: true, auto: true },
+  pip: { replace: true, auto: true, keepAwake: true },
   downloads: { parallel: 3, delay: 0 }, // очередь на странице результатов: файлов одновременно, пауза между ними (с) // окно расширения вместо картинки в картинке сайтов и браузера
   // Правая кнопка и копирование: hosts — сайты, где правая кнопка разрешена всегда
   unlock: { hosts: [], cleanCopy: true, plainCopy: false, overlays: true },

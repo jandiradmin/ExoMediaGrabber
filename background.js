@@ -123,6 +123,23 @@ async function placePip({ x, y, w, h, bounds }) {
   }
 }
 
+// Пока где-то видео играет в картинке в картинке, экран не гаснет (сам браузер держит экран,
+// только пока видео видно во вкладке). Ключи «вкладка:фрейм» — в storage.session, чтобы пережить перезапуск SW.
+async function setAwake(key, on) {
+  const { awake = [] } = await chrome.storage.session.get('awake');
+  const set = new Set(awake);
+  if (on) set.add(key); else set.delete(key);
+  await chrome.storage.session.set({ awake: [...set] });
+  if (set.size) chrome.power.requestKeepAwake('display'); else chrome.power.releaseKeepAwake();
+}
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const { awake = [] } = await chrome.storage.session.get('awake');
+  const left = awake.filter((k) => !k.startsWith(`${tabId}:`));
+  if (left.length === awake.length) return;
+  await chrome.storage.session.set({ awake: left });
+  if (!left.length) chrome.power.releaseKeepAwake();
+});
+
 // Скачивание из панели над видео → Загрузки/<название вкладки>/<файл>
 function sanitize(s, max = 100) {
   s = String(s || '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*~]/g, '_').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '');
@@ -182,6 +199,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return;
   }
   if (msg?.type === 'pip-place') { placePip(msg); return; }
+  if (msg?.type === 'pip-awake' && sender.tab) { setAwake(`${sender.tab.id}:${sender.frameId || 0}`, msg.on); return; }
   if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
   if (msg?.type === 'ytdlp') {
     const tabId = sender.tab?.id;

@@ -222,7 +222,8 @@
     if (pending) return;
     pending = requestAnimationFrame(() => {
       pending = null;
-      const v = videoAt(e.clientX, e.clientY);
+      // видео внутри веб-компонента (shadow DOM) querySelectorAll не видит, но оно есть в пути события
+      const v = videoAt(e.clientX, e.clientY) || e.composedPath().find((n) => n.localName === 'video' && modeOf(n) && boxOf(n));
       if (v) show(v);
       else if (current) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 1200); }
     });

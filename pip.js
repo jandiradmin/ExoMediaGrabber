@@ -10,12 +10,13 @@
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
   let auto = true;              // открывать окно само при уходе с вкладки
+  let keepAwake = true;         // не давать экрану гаснуть, пока видео играет в окне
   let size = null;              // { width, height } последнего окна
-  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; ({ replace, auto } = mgMerge('pip', r.pip)); syncAuto(); }, () => {});
+  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; ({ replace, auto, keepAwake } = mgMerge('pip', r.pip)); syncAuto(); }, () => {});
   chrome.storage.onChanged.addListener((c) => {
     if (c.youtube) cfg = mgMerge('youtube', c.youtube.newValue);
     if (c.pipSize) size = c.pipSize.newValue || null;
-    if (c.pip) { ({ replace, auto } = mgMerge('pip', c.pip.newValue)); syncAuto(); }
+    if (c.pip) { ({ replace, auto, keepAwake } = mgMerge('pip', c.pip.newValue)); syncAuto(); sendAwake(true); }
   });
 
   const canDoc = () => 'documentPictureInPicture' in window && window === window.top;
@@ -110,6 +111,7 @@
     win = null;
     autoOpened = false;
     syncAuto();
+    sendAwake();
     dispatchEvent(new Event('mg-pip-closed')); // pip-hook.js: окно сайта больше не открыто
   }
 
@@ -156,6 +158,7 @@
     };
     let seeking = false;
     for (const t of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange', 'durationchange', 'loadedmetadata']) on(video, t, render);
+    for (const t of ['play', 'pause', 'ended', 'emptied']) on(video, t, () => sendAwake());
     render();
 
     const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
@@ -277,12 +280,20 @@
     }, 700);
     cur.off.push(() => clearInterval(track));
     w.addEventListener('pagehide', restore, { once: true });
+    sendAwake(); // видео могло уже играть
   }
 
   // Самое подходящее видео страницы: играющее и крупное
+  // Все <video>, в том числе внутри веб-компонентов (открытый shadow DOM)
+  function allVideos(root = document, out = []) {
+    out.push(...root.querySelectorAll('video'));
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot) allVideos(el.shadowRoot, out);
+    return out;
+  }
+
   function bestVideo() {
     let best = null, score = 0;
-    for (const v of document.querySelectorAll('video')) {
+    for (const v of allVideos()) {
       const r = v.getBoundingClientRect();
       const s = r.width * r.height * (v.paused ? 1 : 4) * (v.readyState ? 1 : 0.1);
       if (s > score) { score = s; best = v; }
@@ -291,7 +302,11 @@
   }
 
   async function open(video = bestVideo()) {
-    if (!video) return { ok: false, error: 'На странице нет видео' };
+    if (!video) {
+      return { ok: false, error: document.querySelector('iframe')
+        ? 'видео во встроенном плеере: щёлкните по нему и нажмите ⌥P ещё раз или кнопку ⧉ над видео'
+        : 'на странице нет видео' };
+    }
     if (win) { // повторное нажатие закрывает окно
       const same = cur?.video === video;
       win.close();
@@ -316,6 +331,20 @@
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
     }
   }
+  // ---- экран не гаснет, пока видео играет в картинке в картинке (наше окно или окно браузера).
+  // Сам браузер держит экран, только пока видео видно на вкладке; держит background.js через chrome.power.
+  let awakeSent = false;
+  function sendAwake(force) {
+    const v = cur?.video || document.pictureInPictureElement;
+    const on = keepAwake && !!v && !v.paused && !v.ended;
+    if (on === awakeSent && !force) return;
+    awakeSent = on;
+    chrome.runtime.sendMessage({ type: 'pip-awake', on }).catch(() => {});
+  }
+  // окно браузера (DRM, фреймы) и пауза/пуск видео на странице, пока оно в нём
+  for (const t of ['enterpictureinpicture', 'leavepictureinpicture', 'play', 'pause', 'ended']) addEventListener(t, () => sendAwake(), true);
+  addEventListener('pagehide', () => { if (awakeSent) chrome.runtime.sendMessage({ type: 'pip-awake', on: false }).catch(() => {}); });
+
   window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement, autoState: () => ({ handlerOn, noHandler, autoOpened }), autoOpen };
 
   // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
@@ -333,7 +362,7 @@
   let autoOpened = false;
   let handlerOn = false;
   let noHandler = false; // браузер не знает такого действия — пробуем открыть при скрытии вкладки
-  const playing = () => [...document.querySelectorAll('video')]
+  const playing = () => allVideos()
     .find((v) => !v.paused && !v.ended && v.readyState > 2 && v.getBoundingClientRect().width >= 160);
   async function autoOpen() {
     const v = playing();
