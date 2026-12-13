@@ -26,6 +26,9 @@
 
   <section class="toolbar">
     <div class="chips" id="chips"></div>
+    <label class="check-inline view-check" title="Показывать найденное списком адресов, без картинок-превью">
+      <input type="checkbox" id="view"> только ссылки, без превью
+    </label>
     <div class="filters">
       <input id="search" type="search" placeholder="Фильтр по URL, имени, расширению (напр. .png)…">
       <label class="dim" title="Минимальный размер изображений (ширина × высота)">
@@ -41,7 +44,6 @@
         <option value="name">По имени</option>
         <option value="type">По типу</option>
       </select>
-      <button id="view" title="Показать только ссылки, без превью">☰ Список</button>
       <input id="zoom" type="range" min="110" max="340" value="180" title="Размер превью">
     </div>
   </section>

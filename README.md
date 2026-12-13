@@ -32,7 +32,7 @@ The extension as a whole has not been tested on Windows and Linux yet; please re
 ## Use
 
 **Files from a page.** Click the extension icon. A tab opens with everything found on the page: filter by type, size or name,
-select, and save to Downloads or to any folder. **☰ Список** shows everything as a plain list of links without previews;
+select, and save to Downloads or to any folder. The **только ссылки, без превью** checkbox shows everything as a plain list of links without previews;
 the **🔗 Ссылки** chip adds all other links of the page (copy only, not downloaded).
 
 ![Results page](docs/results.jpg)

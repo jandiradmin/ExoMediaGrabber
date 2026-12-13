@@ -443,12 +443,11 @@ $('#byType').onchange = save;
 function setView(v) {
   state.view = v;
   document.body.classList.toggle('list', v === 'list');
-  $('#view').textContent = v === 'list' ? '▦ Плитки' : '☰ Список';
-  $('#view').title = v === 'list' ? 'Показать превью плитками' : 'Показать только ссылки, без превью';
+  $('#view').checked = v === 'list';
   $('#zoom').hidden = v === 'list';
   if (v === 'grid') for (const c of cards.values()) if (c.querySelector('video[preload=none]')) io.observe(c);
 }
-$('#view').onclick = () => { setView(state.view === 'list' ? 'grid' : 'list'); save(); };
+$('#view').onchange = (e) => { setView(e.target.checked ? 'list' : 'grid'); save(); };
 chrome.storage.local.get('overlay').then((r) => { $('#overlay').checked = r.overlay !== false; });
 if (!MG_MAC) $('#ytdlp').hidden = $('#dub').hidden = true; // посредник yt-dlp пока есть только для macOS
 $('#overlay').onchange = (e) => chrome.storage.local.set({ overlay: e.target.checked });
