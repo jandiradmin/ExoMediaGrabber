@@ -200,8 +200,10 @@ def main():
         traceback.print_exc()
         emit(type='done', ok=False, error=f'{type(e).__name__}: {e}'[:300])
     finally:
-        # исходник лежит во временной папке, созданной посредником
-        shutil.rmtree(os.path.dirname(video), ignore_errors=True)
+        # исходник лежит во временной папке, созданной посредником; чужие папки (файл с диска) не трогаем
+        src_dir = os.path.dirname(os.path.realpath(video))
+        if os.path.basename(src_dir).startswith('mgdub-src-') and src_dir.startswith(os.path.realpath(tempfile.gettempdir())):
+            shutil.rmtree(src_dir, ignore_errors=True)
 
 
 if __name__ == '__main__':
