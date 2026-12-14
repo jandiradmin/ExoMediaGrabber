@@ -43,6 +43,9 @@ def status(text, percent=None):
 
 
 # Доля этапов во всей работе, % (скачивание — первые 10 %, его считает расширение)
+# С голосом Silero озвучка быстрая, большую часть времени занимают распознавание и перевод
+SPAN_LOCAL = {'готовлю звук': (10, 12), 'распознаю речь': (12, 55), 'расставляю фразы по времени': (55, 62),
+              'определяю говорящих': (62, 64), 'перевожу': (64, 70)}
 SPAN = {'готовлю звук': (10, 12), 'распознаю речь': (12, 35), 'расставляю фразы по времени': (35, 40),
         'определяю говорящих': (40, 42), 'перевожу': (42, 47), 'озвучиваю': (47, 95), 'собираю дорожку': (95, 98)}
 
@@ -94,8 +97,18 @@ def start_server(log):
     raise DubError(f'SoniTranslate не запустился, подробности в {LOG}')
 
 
+def silero_speaker(options):
+    """'silero:xenia' → 'xenia'; None — голос Microsoft (онлайн, через SoniTranslate)."""
+    v = str(options.get('voice') or '')
+    return v.split(':', 1)[1] if v.startswith('silero:') else None
+
+
 def translate(audio, options):
+    """Распознать и перевести. С голосом Silero — вернуть переведённые субтитры (.srt),
+    иначе SoniTranslate озвучивает сам и возвращает дорожку (.mp3)."""
     voice, whisper = options.get('voice'), options.get('whisper')
+    local = silero_speaker(options) is not None
+    span = SPAN_LOCAL if local else SPAN
     original = options.get('original', 25)
     from gradio_client import Client
     c = Client(SERVER, verbose=False)
@@ -110,7 +123,7 @@ def translate(audio, options):
         'Source language': 'Automatic detection', 'Translate audio to': 'Russian (ru)',
         'Min speakers': 1, 'Max speakers': 1, 'TTS Speaker 1': voice if voice in VOICES else VOICES[0],
         'Volume original audio': min(100, max(0, original)) / 100 if isinstance(original, (int, float)) else 0.25,
-        'Translation process': 'offline_opus_mt', 'Output type': 'audio (mp3)',
+        'Translation process': 'offline_opus_mt', 'Output type': 'subtitle' if local else 'audio (mp3)',
     }.items():
         if label not in labels:
             raise DubError(f'в SoniTranslate нет настройки «{label}»')
@@ -128,7 +141,7 @@ def translate(audio, options):
             counts = (unit.index, unit.length)
         elif step == 'озвучиваю':
             counts = log_counts()
-        a, b = SPAN.get(step, (10, 12))
+        a, b = span.get(step, (10, 12))
         percent = a + (b - a) * min(1, counts[0] / counts[1]) if counts and counts[1] else a
         s = int(time.time() - t0)
         count = f' {counts[0]} / {counts[1]}' if counts else ''
@@ -144,7 +157,37 @@ def translate(audio, options):
     subs = [open(f, encoding='utf-8').read() for f in files if f.endswith('.srt')]
     if len(subs) == 2 and subs[0] == subs[1]:
         raise DubError('речь в видео уже на русском')
+    if local:
+        srts = [f for f in files if f.endswith('.srt')]
+        if not srts:
+            raise DubError('SoniTranslate не вернул субтитры')
+        return next((f for f in srts if '__ru' in os.path.basename(f)), srts[0])
     return next(f for f in files if f.endswith('.mp3'))
+
+
+def local_voice(srt, audio, options, tmp, log):
+    """Озвучить субтитры голосом Silero и смешать с оригиналом (громкость оригинала из настроек)."""
+    import silero_voice
+    if not os.path.exists(silero_voice.MODEL):
+        raise DubError(f'нет модели голоса: {silero_voice.MODEL}')
+    total = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', audio],
+                                 capture_output=True, text=True).stdout.strip() or 0)
+    t0 = time.time()
+
+    def progress(i, n):
+        s = int(time.time() - t0)
+        status(f'озвучиваю {i} / {n} · {s // 60}:{s % 60:02d}', 70 + 25 * (i / n if n else 1))
+
+    track = silero_voice.voice_track(srt, total, silero_speaker(options), os.path.join(tmp, 'voice.wav'), progress, log)
+    status('собираю дорожку', 96)
+    original = options.get('original', 25)
+    vol = min(100, max(0, original)) / 100 if isinstance(original, (int, float)) else 0.25
+    mixed = os.path.join(tmp, 'mixed.wav')
+    ffmpeg('-i', audio, '-i', track, '-filter_complex',
+           f'[0:a]volume={vol}[o];[1:a]aresample=44100,pan=stereo|c0=c0|c1=c0[v];'
+           '[o][v]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[m]',
+           '-map', '[m]', mixed)
+    return mixed
 
 
 def dub(video, outdir, log, options):
@@ -164,6 +207,8 @@ def dub(video, outdir, log, options):
         if not alive():
             server = start_server(log)
         voice = translate(audio, options)
+        if silero_speaker(options) is not None:
+            voice = local_voice(voice, audio, options, tmp, log)
 
         status('соединяю с видео', 98)
         base = os.path.splitext(os.path.basename(video))[0]

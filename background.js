@@ -33,6 +33,11 @@ async function unlockTabState(tab) {
 }
 
 chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  // С 1.18.0 голос дубляжа по умолчанию — офлайн Silero; сохранённый голос Microsoft меняем на соответствующий
+  if (reason === 'update' && previousVersion && previousVersion.localeCompare('1.18.0', undefined, { numeric: true }) < 0) {
+    const { dub } = await chrome.storage.local.get('dub');
+    if (dub?.voice?.startsWith('ru-RU-')) await chrome.storage.local.set({ dub: { ...dub, voice: /Dmitry/.test(dub.voice) ? 'silero:aidar' : 'silero:xenia' } });
+  }
   // В 1.8.0 чистое копирование было выключено по умолчанию, с 1.8.1 — включено
   if (reason === 'update' && previousVersion === '1.8.0') {
     const { unlock } = await chrome.storage.local.get('unlock');

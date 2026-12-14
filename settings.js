@@ -11,7 +11,7 @@ var MG_DEFAULTS = {
   },
   buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, pip: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
-  dub: { voice: 'ru-RU-SvetlanaNeural-Female', whisper: 'medium', original: 25 },
+  dub: { voice: 'silero:xenia', whisper: 'medium', original: 25 },
   pip: { replace: true, auto: true, keepAwake: true, sizeWheel: 'Shift' }, // sizeWheel: с какой клавишей колесо меняет размер окна ('' — никогда)
   ytdlp: { dir: '' }, // папка для yt-dlp и дубляжа ('' — «Загрузки»)
   downloads: { parallel: 3, delay: 0 }, // очередь на странице результатов: файлов одновременно, пауза между ними (с) // окно расширения вместо картинки в картинке сайтов и браузера
