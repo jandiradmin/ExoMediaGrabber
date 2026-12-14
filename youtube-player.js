@@ -146,6 +146,10 @@
     return -Math.sign(d);
   }
 
+  // Встроенный плеер (/embed/ на чужом сайте): вся страница — это плеер, а его кнопки
+  // в новом интерфейсе лежат вне #movie_player
+  const embed = location.pathname.startsWith('/embed/');
+
   addEventListener('wheel', (e) => {
     if (e.metaKey || isPinch(e)) return;
     const held = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
@@ -154,7 +158,7 @@
     const player = playerOf();
     if (!player) return;
     const path = e.composedPath();
-    if (!path.includes(player) && !path.some((n) => n.dataset?.mgOverlay !== undefined)) return;
+    if (!embed && !path.includes(player) && !path.some((n) => n.dataset?.mgOverlay !== undefined)) return;
     if (path.some((n) => n.classList?.contains('ytp-popup') || n.classList?.contains('ytp-playlist-menu'))) return;
     if (!speed && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();

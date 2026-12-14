@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Media Grabber",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Находит картинки, видео, аудио и файлы на странице, показывает превью и сохраняет выбранное в папку с названием страницы.",
   "permissions": [
     "activeTab",
@@ -72,8 +72,10 @@
     },
     {
       "matches": [
-        "*://www.youtube.com/*"
+        "*://www.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
       ],
+      "all_frames": true,
       "js": [
         "settings.js",
         "youtube.js"
@@ -82,8 +84,10 @@
     },
     {
       "matches": [
-        "*://www.youtube.com/*"
+        "*://www.youtube.com/*",
+        "*://www.youtube-nocookie.com/*"
       ],
+      "all_frames": true,
       "js": [
         "combo.js",
         "youtube-player.js"

@@ -1,8 +1,11 @@
 // YouTube: плотная сетка главной, скрытие Shorts и игр, кнопка настроек в шапке сайта.
 // Скорость и громкость колесом — в youtube-player.js (MAIN world), настройки он читает из data-атрибутов <html>.
 (() => {
-  if (window.top !== window || window.__mgYoutube) return;
+  if (window.__mgYoutube) return;
   window.__mgYoutube = true;
+  // Плеер, встроенный в чужой сайт (youtube.com/embed, youtube-nocookie.com): только передаём настройки
+  // в youtube-player.js, без сетки и кнопки в шапке
+  const framed = window.top !== window;
 
   let cfg = mgMerge('youtube');
 
@@ -52,6 +55,13 @@
     h.setAttribute('data-mg-player', JSON.stringify(cfg)); // для youtube-player.js
     h.style.setProperty('--mg-cols', cfg.cols);
     h.style.setProperty('--mg-minw', `${cfg.minw}px`);
+  }
+
+  if (framed) {
+    apply();
+    chrome.storage.local.get('youtube').then((r) => { cfg = mgMerge('youtube', r.youtube); apply(); }).catch(() => {});
+    chrome.storage.onChanged.addListener((c) => { if (c.youtube) { cfg = mgMerge('youtube', c.youtube.newValue); apply(); } });
+    return;
   }
 
   const style = document.createElement('style');
