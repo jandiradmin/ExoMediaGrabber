@@ -45,6 +45,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
     add(MENU.clean, 'Чистое копирование');
     add(MENU.plain, 'Копировать без форматирования');
     refreshMenu();
+    jobsReady.then(resetJobMenu);
   });
 });
 
@@ -83,6 +84,7 @@ async function pushUnlock(tabId, state) {
 }
 
 async function onMenuClick(info, tab) {
+  if (String(info.menuItemId).startsWith('mg-job') && await onJobMenu(String(info.menuItemId))) return;
   const cfg = await getUnlock();
   const host = siteKey(tab?.url);
   if (info.menuItemId === MENU.tab && host) {
@@ -154,6 +156,128 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   if (!left.length) chrome.power.releaseKeepAwake();
 });
 
+// ---- задачи yt-dlp и дубляжа: статус на значке, список в меню значка, уведомление по готовности.
+// Задачи идут здесь, а не на странице: закрытая вкладка их не прерывает и не теряет.
+const JOBS_MENU = 'mg-jobs';
+const DUB_LOG = '~/Library/Logs/mediagrabber-dub.log';
+const jobs = new Map(); // id → { id, title, action, text, pct, state: run|ok|err, file, dir, error, t0, t1 }
+const jobsReady = chrome.storage.session.get('jobs').then((r) => {
+  for (const j of r.jobs || []) jobs.set(j.id, j.state === 'run' ? { ...j, state: 'err', error: 'прервано: браузер перезапустил расширение', text: 'прервано' } : j);
+  renderJobs();
+}).catch(() => {});
+
+function startJob({ id, url, title, action, src }, onUpdate) {
+  id ||= `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const job = { id, title: title || url, action, text: 'запуск…', pct: action === 'dub' ? 0 : null, state: 'run', t0: Date.now() };
+  jobs.set(id, job);
+  renderJobs();
+  runYtdlp({ url, title, action, src }, (m) => {
+    const text = ytdlpText(m, action);
+    if (m.type === 'progress') {
+      const p = parseFloat(m.percent);
+      if (Number.isFinite(p)) job.pct = action === 'dub' ? p * 0.1 : p;
+      job.text = text;
+    } else if (m.type === 'status') {
+      if (typeof m.percent === 'number') job.pct = m.percent;
+      job.text = text;
+    } else if (m.type === 'done') {
+      Object.assign(job, { state: m.ok ? 'ok' : 'err', file: m.file, dir: m.dir, error: m.error, text, pct: m.ok ? 100 : job.pct, t1: Date.now() });
+      notifyJob(job);
+    }
+    renderJobs(m.type === 'done');
+    onUpdate?.(m, text);
+    chrome.runtime.sendMessage({ type: 'job-update', id, text, msg: m }).catch(() => {}); // страница результатов
+  });
+  return id;
+}
+
+const jobName = (j) => (j.action === 'dub' ? 'Дубляж' : 'yt-dlp');
+const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+function jobLine(j) {
+  const head = j.state === 'run' ? `⏳ ${jobName(j)}${j.pct != null ? ` ${Math.floor(j.pct)}%` : ''}` : `${j.state === 'ok' ? '✓' : '✗'} ${jobName(j)}`;
+  return `${head} — ${short(j.title, 40)}`;
+}
+
+let menuIds = new Set(); // пункты задач, созданные в меню значка
+let renderTimer = 0, renderAt = 0;
+function renderJobs(now) {
+  // меню и значок обновляем не чаще раза в секунду
+  clearTimeout(renderTimer);
+  const wait = now ? 0 : Math.max(0, 1000 - (Date.now() - renderAt));
+  renderTimer = setTimeout(drawJobs, wait);
+}
+function drawJobs() {
+  renderAt = Date.now();
+  const list = [...jobs.values()].sort((a, b) => b.t0 - a.t0).slice(0, 8);
+  chrome.storage.session.set({ jobs: list }).catch(() => {});
+  const running = list.filter((j) => j.state === 'run');
+  const recent = list.find((j) => j.state !== 'run' && Date.now() - j.t1 < 60000);
+  let badge = '', color = '#3b6fd8';
+  if (running.length) {
+    const j = running[0];
+    badge = j.pct != null ? `${Math.floor(j.pct)}%` : '…';
+  } else if (recent) {
+    badge = recent.state === 'ok' ? '✓' : '!';
+    color = recent.state === 'ok' ? '#2e8b57' : '#c0392b';
+    setTimeout(() => renderJobs(), 60500 - (Date.now() - recent.t1));
+  }
+  chrome.action.setBadgeText({ text: badge }).catch(() => {});
+  chrome.action.setBadgeBackgroundColor({ color }).catch(() => {});
+  const tip = running.map((j) => j.text).join('\n');
+  chrome.action.setTitle({ title: `Найти медиа на странице${tip ? `\n\n${tip}` : ''}` }).catch(() => {});
+
+  // меню значка: «Задачи» с пунктами; клик по готовой — показать в Finder, по идущему дубляжу — открыть лог
+  const want = new Map(list.map((j) => [`mg-job-${j.id}`, jobLine(j)]));
+  if (list.some((j) => j.state !== 'run')) want.set('mg-jobs-clear', 'Убрать завершённые');
+  const make = (id, title, parentId) => {
+    if (menuIds.has(id)) chrome.contextMenus.update(id, { title }, () => void chrome.runtime.lastError);
+    else { chrome.contextMenus.create({ id, title, contexts: ['action'], ...(parentId && { parentId }) }, () => void chrome.runtime.lastError); menuIds.add(id); }
+  };
+  for (const id of menuIds) {
+    if (id !== JOBS_MENU && !want.has(id)) { chrome.contextMenus.remove(id, () => void chrome.runtime.lastError); menuIds.delete(id); }
+  }
+  if (!want.size) {
+    if (menuIds.has(JOBS_MENU)) { chrome.contextMenus.remove(JOBS_MENU, () => void chrome.runtime.lastError); menuIds.delete(JOBS_MENU); }
+    return;
+  }
+  make(JOBS_MENU, running.length ? `Задачи: идёт ${running.length}` : 'Задачи yt-dlp и дубляжа');
+  for (const [id, title] of want) make(id, title, JOBS_MENU);
+}
+function resetJobMenu() { menuIds = new Set(); renderJobs(true); } // после contextMenus.removeAll
+
+async function onJobMenu(id) {
+  if (id === 'mg-jobs-clear') {
+    for (const [k, j] of jobs) if (j.state !== 'run') jobs.delete(k);
+    renderJobs(true);
+    return true;
+  }
+  const j = id.startsWith('mg-job-') && jobs.get(id.slice(7));
+  if (!j) return id === JOBS_MENU;
+  if (j.state === 'ok') nativeCall({ action: 'reveal', path: j.file || j.dir });
+  else if (j.state === 'run' && j.action === 'dub') nativeCall({ action: 'open', path: DUB_LOG });
+  else if (j.state === 'err') notifyJob(j);
+  return true;
+}
+
+function notifyJob(j) {
+  const ok = j.state === 'ok';
+  const path = (j.file || j.dir || '').replace(/^\/Users\/[^/]+/, '~');
+  chrome.notifications?.create(`mg-job-${j.id}`, {
+    type: 'basic', iconUrl: 'icons/128.png',
+    title: ok ? (j.action === 'dub' ? 'Дубляж готов' : 'yt-dlp: скачано') : `${jobName(j)}: ошибка`,
+    message: ok ? `${j.title}\n${path}` : `${j.title}\n${j.error || ''}`.slice(0, 300),
+    buttons: ok && path ? [{ title: 'Показать в Finder' }] : [],
+    requireInteraction: ok && j.action === 'dub',
+  }, () => void chrome.runtime.lastError);
+}
+const revealFromNote = (nid) => {
+  const j = jobs.get(nid.replace(/^mg-job-/, ''));
+  if (j?.state === 'ok') nativeCall({ action: 'reveal', path: j.file || j.dir });
+  chrome.notifications.clear(nid);
+};
+chrome.notifications?.onButtonClicked.addListener(revealFromNote);
+chrome.notifications?.onClicked.addListener(revealFromNote);
+
 // Скачивание из панели над видео → Загрузки/<название вкладки>/<файл>
 function sanitize(s, max = 100) {
   s = String(s || '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*~]/g, '_').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '');
@@ -219,12 +343,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'ytdlp') {
     const tabId = sender.tab?.id;
     const frameId = sender.frameId || 0;
-    runYtdlp({ url: msg.url, title: sender.tab?.title, action: msg.action, src: msg.src }, (m) => {
-      chrome.tabs.sendMessage(tabId, { type: 'ytdlp-update', id: msg.id, text: ytdlpText(m, msg.action), msg: m }, { frameId }).catch(() => {});
+    startJob({ id: msg.id, url: msg.url, title: msg.title || sender.tab?.title, action: msg.action, src: msg.src }, (m, text) => {
+      if (tabId != null) chrome.tabs.sendMessage(tabId, { type: 'ytdlp-update', id: msg.id, text, msg: m }, { frameId }).catch(() => {});
     });
     reply({ ok: true });
     return;
   }
+  if (msg?.type === 'native-call') { nativeCall(msg.call).then(reply); return true; }
   if (msg?.type === 'download-merged') {
     downloadMerged(sender.tab, msg).then(reply, (e) => reply({ ok: false, error: e.message }));
     return true;

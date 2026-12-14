@@ -622,13 +622,19 @@ function pageJob(btn, action) {
   const b = $(btn);
   b.disabled = true;
   setStatus(action === 'dub' ? 'Дубляж: запуск…' : 'yt-dlp: запуск…');
-  runYtdlp({ url: state.pageUrl, title: $('#folder').value || state.pageTitle, action }, (m) => {
-    const text = ytdlpText(m, action);
+  // задача идёт в background.js: страницу результатов можно закрыть, статус останется на значке расширения
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const onUpdate = (u) => {
+    if (u?.type !== 'job-update' || u.id !== id) return;
+    const m = u.msg, text = u.text;
     if (m.type !== 'done') { setStatus(text); return; }
+    chrome.runtime.onMessage.removeListener(onUpdate);
     b.disabled = false;
     setStatus(m.ok ? '' : text, !m.ok);
     if (m.ok) toast(text, 8000);
-  });
+  };
+  chrome.runtime.onMessage.addListener(onUpdate);
+  chrome.runtime.sendMessage({ type: 'ytdlp', id, url: state.pageUrl, title: $('#folder').value || state.pageTitle, action });
 }
 $('#ytdlp').onclick = () => pageJob('#ytdlp');
 $('#dub').onclick = () => pageJob('#dub', 'dub');

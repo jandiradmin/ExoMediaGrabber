@@ -25,9 +25,20 @@ function runYtdlp({ url, title, action, src }, onMsg) {
         : err || 'посредник yt-dlp неожиданно закрылся',
     });
   });
-  chrome.storage.local.get('dub').then((r) => {
-    if (!finished) port.postMessage({ url, title, action, src, dub: mgMerge('dub', r.dub) });
+  chrome.storage.local.get(['dub', 'ytdlp']).then((r) => {
+    if (!finished) port.postMessage({ url, title, action, src, dub: mgMerge('dub', r.dub), dir: mgMerge('ytdlp', r.ytdlp).dir });
   }).catch((e) => done({ ok: false, error: e.message }));
+}
+
+// Короткое поручение посреднику: {action: 'reveal'|'open', path} или {action: 'choose-dir'} → {ok, dir?, error?}
+function nativeCall(msg) {
+  return new Promise((resolve) => {
+    let port;
+    try { port = chrome.runtime.connectNative(YTDLP_HOST); } catch (e) { resolve({ ok: false, error: e.message }); return; }
+    port.onMessage.addListener((m) => { if (m?.type === 'done') { resolve(m); port.disconnect(); } });
+    port.onDisconnect.addListener(() => resolve({ ok: false, error: chrome.runtime.lastError?.message || 'посредник закрылся' }));
+    port.postMessage(msg);
+  });
 }
 
 function ytdlpText(m, action) {

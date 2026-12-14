@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Media Grabber",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "Находит картинки, видео, аудио и файлы на странице, показывает превью и сохраняет выбранное в папку с названием страницы.",
   "permissions": [
     "activeTab",
@@ -13,7 +13,8 @@
     "nativeMessaging",
     "contextMenus",
     "power",
-    "declarativeNetRequestWithHostAccess"
+    "declarativeNetRequestWithHostAccess",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"

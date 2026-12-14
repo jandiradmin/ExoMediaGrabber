@@ -77,7 +77,9 @@
     </section>
 
     <section data-mac>
-      <h2>Дубляж</h2>
+      <h2>yt-dlp и дубляж</h2>
+      <label class="row"><span>Папка для результата<small>Внутри — папка с названием ролика. Пусто — «Загрузки»</small></span><span class="dir"><input type="text" data-s="ytdlp.dir" placeholder="~/Downloads" spellcheck="false"><button type="button" id="chooseDir">Выбрать…</button><button type="button" id="openDir">Открыть</button></span></label>
+      <p class="dir-hint" id="dirHint" role="status"></p>
       <label class="row"><span>Голос</span><select data-s="dub.voice"><option value="ru-RU-SvetlanaNeural-Female">Светлана (женский)</option><option value="ru-RU-DmitryNeural-Male">Дмитрий (мужской)</option></select></label>
       <label class="row"><span>Распознавание речи<small>Точнее — значит медленнее. Новая модель скачается при первом дубляже</small></span>
         <select data-s="dub.whisper"><option value="small">Быстрое (small, ~0,5 ГБ)</option><option value="medium">Обычное (medium, ~1,5 ГБ)</option><option value="large-v3">Точное (large-v3, ~3 ГБ)</option></select></label>

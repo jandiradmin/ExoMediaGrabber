@@ -144,6 +144,7 @@
   }
 
   async function openDoc(video) {
+    if (win) closeWin(); // окно у страницы может быть только одно
     const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
     const width = size?.width || 480;
     const height = size?.height || Math.round(width * ratio);
@@ -306,7 +307,9 @@
     wake();
 
     care(w, cur.off);
-    w.addEventListener('pagehide', restore, { once: true });
+    // окно закрывается не сразу: к тому времени может быть открыто новое — его видео не трогаем
+    const mine = cur;
+    w.addEventListener('pagehide', () => { if (cur === mine) restore(); }, { once: true });
     sendAwake(); // видео могло уже играть
   }
 
@@ -328,13 +331,31 @@
     return best;
   }
 
-  async function open(video = bestVideo()) {
+  // Закрыть наше окно. Видео (или фрейм) возвращаем на страницу сразу, не дожидаясь, пока окно закроется:
+  // иначе новое окно, открытое следом, осталось бы чёрным, а видео — на странице.
+  function closeWin() {
+    const w = win;
+    restore();
+    restoreFrame();
+    win = null;
+    w?.close();
+  }
+
+  // Пока окно открывается, повторные нажатия не считаем
+  let opening = false;
+  async function open(video) {
+    if (opening) return { ok: true };
+    opening = true;
+    try { return await openNow(video); } finally { opening = false; }
+  }
+
+  async function openNow(video = bestVideo() || cur?.video) { // видео уже в окне — тогда повторное нажатие его закроет
     if (isEmbed() && replace) { // мы во встроенном плеере YouTube: окно откроет страница
       window.top.postMessage({ mgPipFrame: 1, t: video?.currentTime || 0, playing: !!video && !video.paused }, '*');
       return { ok: true };
     }
     if (!video && canDoc()) {
-      if (fcur) { win?.close(); return { ok: true }; }
+      if (fcur) { closeWin(); return { ok: true }; }
       const f = bestFrame();
       if (f) return toggleFrame(f);
     }
@@ -345,7 +366,7 @@
     }
     if (win) { // повторное нажатие закрывает окно
       const same = cur?.video === video && !fcur;
-      win.close();
+      closeWin();
       if (same) return { ok: true };
     }
     if (document.pictureInPictureElement) {
@@ -404,6 +425,7 @@
   }
 
   async function openFrame(frame, st) {
+    if (win) closeWin();
     st ||= (await ask(frame)) || { t: 0, playing: true };
     const width = size?.width || 480;
     const height = size?.height || Math.round(width * 9 / 16);
@@ -451,7 +473,8 @@
     dispatchEvent(new Event('mg-pip-frame-ping'));
     d.querySelector('button').addEventListener('click', () => { chrome.runtime.sendMessage({ type: 'focus-tab' }).catch(() => {}); w.close(); });
     care(w, fcur.off);
-    w.addEventListener('pagehide', restoreFrame, { once: true });
+    const mine = fcur;
+    w.addEventListener('pagehide', () => { if (fcur === mine) restoreFrame(); }, { once: true });
     sendAwake();
   }
 
@@ -472,8 +495,8 @@
   // Открыть окно для фрейма. Щелчок или клавиша во фрейме дают право открыть окно и странице
   // (браузер передаёт его родителям), поэтому окно открывает страница по сообщению фрейма.
   async function toggleFrame(frame, st) {
-    if (fcur) { const same = fcur.frame === frame; win?.close(); if (same) return { ok: true }; }
-    else if (win) win.close();
+    if (fcur) { const same = fcur.frame === frame; closeWin(); if (same) return { ok: true }; }
+    else if (win) closeWin();
     try { await openFrame(frame, st); return { ok: true }; } catch (e) {
       restoreFrame();
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
@@ -522,11 +545,11 @@
   // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
   addEventListener('mg-pip-request', (e) => {
     const v = e.composedPath()[0];
-    if (!replace || !(canDoc() || isEmbed()) || !(v instanceof HTMLVideoElement) || v.mediaKeys) return;
+    if (!replace || !(canDoc() || isEmbed()) || v?.localName !== 'video' || v.mediaKeys) return;
     e.preventDefault();
     open(v);
   }, true);
-  addEventListener('mg-pip-exit', () => win?.close());
+  addEventListener('mg-pip-exit', () => closeWin());
 
   // ---- уход с вкладки. Браузер с автоматической картинкой в картинке вызывает обработчик
   // «enterpictureinpicture» и разрешает открыть окно без клика. Обработчик есть, только пока видео играет,
@@ -554,7 +577,7 @@
   for (const t of ['play', 'playing', 'pause', 'ended', 'emptied']) addEventListener(t, syncAuto, true);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      if (autoOpened) win?.close();
+      if (autoOpened) closeWin();
     } else if (noHandler && replace && auto) {
       autoOpen(); // сработает, только если браузер ещё считает недавний клик по странице
     }

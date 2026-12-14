@@ -122,8 +122,43 @@ def dub(python, video, outdir, options):
         send({'type': 'done', 'ok': False, 'error': f'дубляж прервался (код {p.wait()})'})
 
 
+def base_dir(msg):
+    """Папка из настроек расширения или «Загрузки»."""
+    d = os.path.expanduser(str(msg.get('dir') or '').strip())
+    if d and os.path.isabs(d):
+        try:
+            os.makedirs(d, exist_ok=True)
+            return d
+        except OSError:
+            pass
+    return os.path.expanduser('~/Downloads')
+
+
+def service(msg):
+    """Короткие поручения расширения: показать файл в Finder, открыть, выбрать папку."""
+    action = msg.get('action')
+    if action in ('reveal', 'open'):
+        path = os.path.expanduser(str(msg.get('path') or ''))
+        if not os.path.exists(path):
+            path = os.path.dirname(path)
+        if not path or not os.path.exists(path):
+            send({'type': 'done', 'ok': False, 'error': 'файл не найден'})
+            return
+        subprocess.run(['open', '-R', path] if action == 'reveal' and os.path.isfile(path) else ['open', path])
+        send({'type': 'done', 'ok': True})
+    elif action == 'choose-dir':
+        r = subprocess.run(['osascript', '-e', 'tell application "System Events" to activate',
+                            '-e', 'POSIX path of (choose folder with prompt "Папка для yt-dlp и дубляжа")'],
+                           capture_output=True, text=True)
+        path = r.stdout.strip().rstrip('/')
+        send({'type': 'done', 'ok': bool(path), 'dir': path, 'error': '' if path else 'отменено'})
+
+
 def main():
     msg = read_msg()
+    if msg and msg.get('action') in ('reveal', 'open', 'choose-dir'):
+        service(msg)
+        return
     if not msg or not msg.get('url'):
         send({'type': 'done', 'ok': False, 'error': 'пустой запрос'})
         return
@@ -131,7 +166,7 @@ def main():
     if not ytdlp:
         send({'type': 'done', 'ok': False, 'error': 'yt-dlp не найден. Установите: brew install yt-dlp'})
         return
-    outdir = os.path.join(os.path.expanduser('~/Downloads'), sanitize(msg.get('title')))
+    outdir = os.path.join(base_dir(msg), sanitize(msg.get('title')))
     is_dub = msg.get('action') == 'dub'
     final_dir = outdir
     if is_dub:

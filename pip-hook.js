@@ -11,12 +11,15 @@
   const origExit = Document.prototype.exitPictureInPicture;
   if (!origRequest || !desc) return;
   let ours = null; // видео в окне расширения
+  // Конструкторы — сразу: этот код может выполниться и для видео из уже закрытого окна «картинка в картинке»,
+  // а у закрытого окна глобальные имена пропадают
+  const CE = window.CustomEvent, Ev = window.Event, top = window;
 
   const fake = { width: 0, height: 0, onresize: null, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
   Object.defineProperty(proto, 'requestPictureInPicture', {
     configurable: true, writable: true,
     value: function requestPictureInPicture() {
-      const ok = !this.dispatchEvent(new CustomEvent('mg-pip-request', { bubbles: true, composed: true, cancelable: true }));
+      const ok = !this.dispatchEvent(new CE('mg-pip-request', { bubbles: true, composed: true, cancelable: true }));
       if (!ok) return origRequest.call(this);
       ours = ours === this ? null : this; // повторный вызов для того же видео закрывает окно
       return Promise.resolve(fake);
@@ -29,7 +32,7 @@
   Object.defineProperty(Document.prototype, 'exitPictureInPicture', {
     configurable: true, writable: true,
     value: function exitPictureInPicture() {
-      if (this === document && ours) { ours = null; window.dispatchEvent(new Event('mg-pip-exit')); return Promise.resolve(); }
+      if (this === document && ours) { ours = null; top.dispatchEvent(new Ev('mg-pip-exit')); return Promise.resolve(); }
       return origExit.call(this);
     },
   });

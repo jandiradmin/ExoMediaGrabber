@@ -38,8 +38,26 @@ def emit(**m):
         sys.stdout = open(os.devnull, 'w')
 
 
-def status(text):
-    emit(type='status', text=f'Дубляж: {text}…')
+def status(text, percent=None):
+    emit(type='status', text=f'Дубляж: {text}…', **({'percent': round(percent, 1)} if percent is not None else {}))
+
+
+# Доля этапов во всей работе, % (скачивание — первые 10 %, его считает расширение)
+SPAN = {'готовлю звук': (10, 12), 'распознаю речь': (12, 35), 'расставляю фразы по времени': (35, 40),
+        'определяю говорящих': (40, 42), 'перевожу': (42, 47), 'озвучиваю': (47, 95), 'собираю дорожку': (95, 98)}
+
+
+def log_counts():
+    """Последний счётчик tqdm «79/162 [» из лога SoniTranslate (если сервер запустили мы)."""
+    import re
+    try:
+        with open(LOG, 'rb') as f:
+            f.seek(max(0, os.path.getsize(LOG) - 4000))
+            tail = f.read().decode('utf-8', 'ignore')
+    except OSError:
+        return None
+    m = re.findall(r'(\d+)/(\d+) \[', tail)
+    return (int(m[-1][0]), int(m[-1][1])) if m else None
 
 
 def ffmpeg(*args):
@@ -102,10 +120,19 @@ def translate(audio, options):
     t0, step = time.time(), 'готовлю звук'
     while not job.done():
         data = job.status().progress_data
-        desc = (data[-1].desc or '').lower() if data else ''
+        unit = data[-1] if data else None
+        desc = (unit.desc or '').lower() if unit else ''
         step = next((ru for en, ru in STEPS if en in desc), step)
+        counts = None
+        if unit is not None and getattr(unit, 'length', None) and getattr(unit, 'index', None) is not None:
+            counts = (unit.index, unit.length)
+        elif step == 'озвучиваю':
+            counts = log_counts()
+        a, b = SPAN.get(step, (10, 12))
+        percent = a + (b - a) * min(1, counts[0] / counts[1]) if counts and counts[1] else a
         s = int(time.time() - t0)
-        status(f'{step} · {s // 60}:{s % 60:02d}')
+        count = f' {counts[0]} / {counts[1]}' if counts else ''
+        status(f'{step}{count} · {s // 60}:{s % 60:02d}', percent)
         time.sleep(2)
     try:
         files = job.result()
@@ -138,7 +165,7 @@ def dub(video, outdir, log, options):
             server = start_server(log)
         voice = translate(audio, options)
 
-        status('соединяю с видео')
+        status('соединяю с видео', 98)
         base = os.path.splitext(os.path.basename(video))[0]
         os.makedirs(outdir, exist_ok=True)
         out = os.path.join(outdir, f'{base} (дубляж).mp4')

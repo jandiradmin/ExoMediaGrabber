@@ -185,6 +185,16 @@ addEventListener('blur', () => { if (rec) { stopRec(); hint('Окно потер
 
 for (const el of $$('[data-mac]')) el.hidden = !MG_MAC;
 
+// ---- папка для yt-dlp и дубляжа: выбор и открытие через посредника (окно выбора папки macOS)
+const nativeCall = (call) => chrome.runtime.sendMessage({ type: 'native-call', call });
+const dirHint = (r) => { $('#dirHint').textContent = r.ok || r.error === 'отменено' ? '' : `Не получилось: ${r.error}`; };
+$('#chooseDir').onclick = async () => {
+  const r = await nativeCall({ action: 'choose-dir' });
+  dirHint(r);
+  if (r.ok && r.dir) { cfg.ytdlp.dir = r.dir.replace(/^\/Users\/[^/]+/, '~'); save('ytdlp'); render(); }
+};
+$('#openDir').onclick = async () => dirHint(await nativeCall({ action: 'open', path: cfg.ytdlp.dir || '~/Downloads' }));
+
 // ---- загрузка, сброс, синхронизация с панелью на YouTube
 async function load() {
   const r = await chrome.storage.local.get(['overlay', ...Object.keys(MG_DEFAULTS)]);
