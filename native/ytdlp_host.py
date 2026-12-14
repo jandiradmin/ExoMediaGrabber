@@ -146,6 +146,13 @@ def service(msg):
             return
         subprocess.run(['open', '-R', path] if action == 'reveal' and os.path.isfile(path) else ['open', path])
         send({'type': 'done', 'ok': True})
+    elif action == 'choose-files':
+        script = ['tell application "System Events" to activate',
+                  'set fs to choose file with prompt "Видео для дубляжа" of type {"public.movie", "public.audio"} with multiple selections allowed',
+                  'set out to ""', 'repeat with f in fs', 'set out to out & POSIX path of f & linefeed', 'end repeat', 'return out']
+        r = subprocess.run(['osascript'] + [x for line in script for x in ('-e', line)], capture_output=True, text=True)
+        files = [f for f in r.stdout.splitlines() if f.strip()]
+        send({'type': 'done', 'ok': bool(files), 'files': files, 'error': '' if files else 'отменено'})
     elif action == 'choose-dir':
         r = subprocess.run(['osascript', '-e', 'tell application "System Events" to activate',
                             '-e', 'POSIX path of (choose folder with prompt "Папка для yt-dlp и дубляжа")'],
@@ -154,10 +161,29 @@ def service(msg):
         send({'type': 'done', 'ok': bool(path), 'dir': path, 'error': '' if path else 'отменено'})
 
 
+def dub_file(msg):
+    """Дубляж файла с диска: результат «<имя> (дубляж).mp4» рядом с оригиналом, оригинал не трогаем."""
+    path = os.path.expanduser(str(msg.get('file') or ''))
+    if not os.path.isfile(path):
+        send({'type': 'done', 'ok': False, 'error': 'файл не найден'})
+        return
+    python = soni_python()
+    if not python:
+        send({'type': 'done', 'ok': False, 'error': 'SoniTranslate не найден (~/SoniTranslate и окружение conda sonitr)'})
+        return
+    outdir = os.path.dirname(path)
+    if not os.access(outdir, os.W_OK):
+        outdir = base_dir(msg)  # в папку оригинала писать нельзя — в папку из настроек
+    dub(python, path, outdir, msg.get('dub'))
+
+
 def main():
     msg = read_msg()
-    if msg and msg.get('action') in ('reveal', 'open', 'choose-dir'):
+    if msg and msg.get('action') in ('reveal', 'open', 'choose-dir', 'choose-files'):
         service(msg)
+        return
+    if msg and msg.get('action') == 'dub-file':
+        dub_file(msg)
         return
     if not msg or not msg.get('url'):
         send({'type': 'done', 'ok': False, 'error': 'пустой запрос'})

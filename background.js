@@ -44,6 +44,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
     add(MENU.site, 'Всегда на этом сайте');
     add(MENU.clean, 'Чистое копирование');
     add(MENU.plain, 'Копировать без форматирования');
+    if (MG_MAC) chrome.contextMenus.create({ id: 'mg-dub-file', title: 'Дубляж файла с диска…', contexts: ['action'] });
     refreshMenu();
     jobsReady.then(resetJobMenu);
   });
@@ -84,7 +85,7 @@ async function pushUnlock(tabId, state) {
 }
 
 async function onMenuClick(info, tab) {
-  if (String(info.menuItemId).startsWith('mg-job') && await onJobMenu(String(info.menuItemId))) return;
+  if (/^mg-(job|dub-file)/.test(String(info.menuItemId)) && await onJobMenu(String(info.menuItemId))) return;
   const cfg = await getUnlock();
   const host = siteKey(tab?.url);
   if (info.menuItemId === MENU.tab && host) {
@@ -166,16 +167,17 @@ const jobsReady = chrome.storage.session.get('jobs').then((r) => {
   renderJobs();
 }).catch(() => {});
 
-function startJob({ id, url, title, action, src }, onUpdate) {
+function startJob({ id, url, title, action, src, file }, onUpdate) {
   id ||= `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const job = { id, title: title || url, action, text: 'запуск…', pct: action === 'dub' ? 0 : null, state: 'run', t0: Date.now() };
+  const dubbing = action === 'dub' || action === 'dub-file';
+  const job = { id, title: title || url || file, action: dubbing ? 'dub' : action, text: 'запуск…', pct: dubbing ? (file ? 10 : 0) : null, state: 'run', t0: Date.now() };
   jobs.set(id, job);
   renderJobs();
-  runYtdlp({ url, title, action, src }, (m) => {
-    const text = ytdlpText(m, action);
+  runYtdlp({ url, title, action, src, file }, (m) => {
+    const text = ytdlpText(m, job.action);
     if (m.type === 'progress') {
       const p = parseFloat(m.percent);
-      if (Number.isFinite(p)) job.pct = action === 'dub' ? p * 0.1 : p;
+      if (Number.isFinite(p)) job.pct = job.action === 'dub' ? p * 0.1 : p;
       job.text = text;
     } else if (m.type === 'status') {
       if (typeof m.percent === 'number') job.pct = m.percent;
@@ -223,7 +225,7 @@ function drawJobs() {
   }
   chrome.action.setBadgeText({ text: badge }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ color }).catch(() => {});
-  const tip = running.map((j) => j.text).join('\n');
+  const tip = running.map((j) => (running.length > 1 ? `${short(j.title, 30)}: ${j.text}` : j.text)).join('\n');
   chrome.action.setTitle({ title: `Найти медиа на странице${tip ? `\n\n${tip}` : ''}` }).catch(() => {});
 
   // меню значка: «Задачи» с пунктами; клик по готовой — показать в Finder, по идущему дубляжу — открыть лог
@@ -245,7 +247,18 @@ function drawJobs() {
 }
 function resetJobMenu() { menuIds = new Set(); renderJobs(true); } // после contextMenus.removeAll
 
+// «Дубляж файла с диска…»: выбор файлов в окне macOS, каждый — отдельная задача (дубляжи идут по очереди)
+async function dubFiles() {
+  const r = await nativeCall({ action: 'choose-files' });
+  if (!r.ok) {
+    if (r.error !== 'отменено') chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/128.png', title: 'Дубляж файла', message: r.error || 'не получилось' });
+    return;
+  }
+  for (const file of r.files) startJob({ title: file.split('/').pop(), action: 'dub-file', file });
+}
+
 async function onJobMenu(id) {
+  if (id === 'mg-dub-file') { if (MG_MAC) dubFiles(); return true; }
   if (id === 'mg-jobs-clear') {
     for (const [k, j] of jobs) if (j.state !== 'run') jobs.delete(k);
     renderJobs(true);

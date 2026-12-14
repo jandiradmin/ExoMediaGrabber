@@ -3,7 +3,7 @@
 const YTDLP_HOST = 'com.mediagrabber.ytdlp';
 
 // action: 'dub' — после скачивания озвучить по-русски через SoniTranslate (native/dub.py)
-function runYtdlp({ url, title, action, src }, onMsg) {
+function runYtdlp({ url, title, action, src, file }, onMsg) {
   let finished = false;
   const done = (m) => { if (!finished) { finished = true; onMsg({ type: 'done', ...m }); } };
   let port;
@@ -26,7 +26,7 @@ function runYtdlp({ url, title, action, src }, onMsg) {
     });
   });
   chrome.storage.local.get(['dub', 'ytdlp']).then((r) => {
-    if (!finished) port.postMessage({ url, title, action, src, dub: mgMerge('dub', r.dub), dir: mgMerge('ytdlp', r.ytdlp).dir });
+    if (!finished) port.postMessage({ url, title, action, src, file, dub: mgMerge('dub', r.dub), dir: mgMerge('ytdlp', r.ytdlp).dir });
   }).catch((e) => done({ ok: false, error: e.message }));
 }
 

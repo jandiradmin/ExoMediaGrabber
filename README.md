@@ -80,7 +80,7 @@ To remove it: `bash native/uninstall.sh`.
 ## Russian dubbing (macOS)
 Downloads an English video and voices it in Russian with a local [SoniTranslate](https://github.com/R3gm/SoniTranslate).
 Speech recognition and translation run on your Mac; the voice comes from the Microsoft Edge TTS service.
-Progress shows on the extension icon (percent; the icon's right-click menu lists the jobs, a click on a finished one shows it in Finder), and a notification comes when the dub is ready. The output folder (also for yt-dlp) is set in the options, default ~/Downloads.
+Progress shows on the extension icon (percent; the icon's right-click menu lists the jobs, a click on a finished one shows it in Finder), and a notification comes when the dub is ready. A video file from disk: right-click the extension icon → «Дубляж файла с диска…»; the result is saved next to the original. The output folder (also for yt-dlp) is set in the options, default ~/Downloads.
 The setup takes several gigabytes; the commands are in the [Russian README](README.ru.md#дубляж-macos).
 
 ## Privacy
