@@ -26,7 +26,7 @@ output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums;
 .mods label { display: flex; align-items: center; gap: 5px; margin-left: 8px; }
 .key { padding: 4px 8px; } .key::after { content: ' ×'; color: var(--muted); }
 .rec { border-color: var(--accent); color: var(--accent); }
-#keyHint { margin: 4px 0 6px; font-size: 13px; color: var(--muted); } #keyHint.warn { color: var(--warn); }
+.key-hint { margin: 4px 0 6px; font-size: 13px; color: var(--muted); } .key-hint.warn { color: var(--warn); } .key-hint:empty { display: none; }
 #saved, #ver { color: var(--muted); font-size: 13px; }
 footer { display: flex; justify-content: space-between; align-items: center; }
 .hosts { display: flex; flex-wrap: wrap; gap: 6px; }

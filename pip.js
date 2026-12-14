@@ -11,12 +11,13 @@
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
   let auto = true;              // открывать окно само при уходе с вкладки
   let keepAwake = true;         // не давать экрану гаснуть, пока видео играет в окне
+  let sizeWheel = 'Shift';      // колесо с этой клавишей меняет размер окна
   let size = null;              // { width, height } последнего окна
-  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; ({ replace, auto, keepAwake } = mgMerge('pip', r.pip)); syncAuto(); }, () => {});
+  chrome.storage.local.get(['youtube', 'pipSize', 'pip']).then((r) => { cfg = mgMerge('youtube', r.youtube); size = r.pipSize || null; ({ replace, auto, keepAwake, sizeWheel } = mgMerge('pip', r.pip)); syncAuto(); }, () => {});
   chrome.storage.onChanged.addListener((c) => {
     if (c.youtube) cfg = mgMerge('youtube', c.youtube.newValue);
     if (c.pipSize) size = c.pipSize.newValue || null;
-    if (c.pip) { ({ replace, auto, keepAwake } = mgMerge('pip', c.pip.newValue)); syncAuto(); sendAwake(true); }
+    if (c.pip) { ({ replace, auto, keepAwake, sizeWheel } = mgMerge('pip', c.pip.newValue)); syncAuto(); sendAwake(true); }
   });
 
   const canDoc = () => 'documentPictureInPicture' in window && window === window.top;
@@ -226,8 +227,10 @@
       e.preventDefault();
       const dir = steps(e);
       if (!dir) return;
-      // Ctrl/⌥/⇧ (и щипок трекпада) — скорость, просто колесо — громкость
-      if (e.ctrlKey || e.altKey || e.shiftKey) stepRate(dir); else stepVolume(dir);
+      // клавиша из настроек (⇧) — размер окна, Ctrl/⌥/⇧ (и щипок трекпада) — скорость, просто колесо — громкость
+      const mod = { Shift: e.shiftKey, Meta: e.metaKey, Alt: e.altKey, Ctrl: e.ctrlKey }[sizeWheel];
+      if (mod) grow(dir);
+      else if (e.ctrlKey || e.altKey || e.shiftKey) stepRate(dir); else stepVolume(dir);
     }, { passive: false });
 
     on(d, 'keydown', (e) => {
@@ -246,21 +249,26 @@
       else if (combo === 'BracketRight') stepRate(1);
       else if (combo === 'BracketLeft') stepRate(-1);
       else if (/^(Digit|Numpad)[0-3]$/.test(combo)) scale(Number(combo.slice(-1)));
+      else if (cfg.keysBigger.includes(combo)) grow(1);
+      else if (cfg.keysSmaller.includes(combo)) grow(-1);
       else done = false;
       if (done) e.preventDefault();
     });
 
-    // 1 / 2 / 3 — маленькое, среднее, большое окно; 0 — родной размер видео (не больше экрана).
-    // Угол окна, ближний к краю экрана, остаётся на месте, чтобы окно не уезжало за край.
-    const WIDTHS = [0, 480, 720, 1080];
-    function scale(n) {
+    // Размер окна. 0 — родной размер видео, 1 — +25 %, 2 — +50 %, 3 — самое большое, какое позволяет браузер
+    // (половина экрана, на котором окно). ⇧ + колесо и + / − — плавно, по 10 %. Угол окна, ближний к краю
+    // экрана, остаётся на месте, чтобы окно не уезжало за край.
+    const aspect = () => (video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16);
+    const natural = () => video.videoWidth || 640;
+    let want = 0, wantAt = 0; // ширина, о которой уже попросили: окно меняется не мгновенно
+    function fit(width) {
       const s = w.screen;
-      const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
       const fw = w.outerWidth - w.innerWidth, fh = w.outerHeight - w.innerHeight;
-      const maxW = s.availWidth - fw - 20, maxH = s.availHeight - fh - 20;
-      let width = Math.min(n ? WIDTHS[n] : video.videoWidth || 640, maxW);
-      let height = Math.round(width * ratio);
-      if (height > maxH) { height = maxH; width = Math.round(height / ratio); }
+      // браузер не даёт окну «картинка в картинке» быть больше половины экрана по ширине и высоте
+      const maxW = Math.floor(s.availWidth / 2) - fw, maxH = Math.floor(s.availHeight / 2) - fh;
+      width = Math.max(200, Math.min(Math.round(width), maxW));
+      let height = Math.round(width * aspect());
+      if (height > maxH) { height = maxH; width = Math.round(height / aspect()); }
       const W = width + fw, H = height + fh;
       const sx = s.availLeft ?? 0, sy = s.availTop ?? 0;
       const right = w.screenX + w.outerWidth / 2 > sx + s.availWidth / 2;
@@ -270,7 +278,20 @@
       left = Math.round(Math.min(Math.max(left, sx), sx + s.availWidth - W));
       top = Math.round(Math.min(Math.max(top, sy), sy + s.availHeight - H));
       chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: { left, top, width: W, height: H } }).catch(() => {});
-      osd(n ? `Размер ${n}` : 'Размер видео');
+      want = width;
+      wantAt = performance.now();
+      return width;
+    }
+    const pct = (width) => `${Math.round((width / natural()) * 100)} %`;
+    function scale(n) {
+      if (n === 3) { fit(Infinity); osd('Самое большое окно'); return; }
+      const width = fit(natural() * [1, 1.25, 1.5][n]);
+      osd(`Размер ${pct(width)}`);
+    }
+    function grow(dir) {
+      const from = performance.now() - wantAt < 600 ? want : w.innerWidth;
+      const width = fit(from * (dir > 0 ? 1.1 : 1 / 1.1));
+      osd(`Размер ${pct(width)}`);
     }
 
     // Кнопки прячутся, когда мышь неподвижна и видео играет

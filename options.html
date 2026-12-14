@@ -17,6 +17,10 @@
       <label class="row"><span>Картинка в картинке: всегда окно расширения<small>YouTube и браузер тоже откроют окно с громкостью и скоростью колесом, а не обычное</small></span><input type="checkbox" data-s="pip.replace"></label>
       <label class="row"><span>Открывать окно при уходе с вкладки<small>Если видео играет. При возвращении на вкладку окно закроется. Браузер может один раз спросить разрешение</small></span><input type="checkbox" data-s="pip.auto"></label>
       <label class="row"><span>Не давать экрану гаснуть<small>Пока видео играет в картинке в картинке. На паузе и после закрытия окна экран снова гаснет как обычно</small></span><input type="checkbox" data-s="pip.keepAwake"></label>
+      <div class="row"><span>Окно больше<small>В окне «картинка в картинке». А ещё: 0 — родной размер видео, 1 — +25 %, 2 — +50 %, 3 — самое большое (браузер не даёт окну быть больше половины экрана)</small></span><span class="keys" data-keys="keysBigger"></span></div>
+      <div class="row"><span>Окно меньше</span><span class="keys" data-keys="keysSmaller"></span></div>
+      <p class="key-hint" role="status"></p>
+      <label class="row"><span>Размер окна колесом, если держать</span><select data-s="pip.sizeWheel"><option value="Shift">⇧ Shift</option><option value="Meta">⌘ Cmd / Win</option><option value="">не менять колесом</option></select></label>
       <label class="row"><span>Плеер для кнопки ▶<small>Должен быть установлен на компьютере. <a id="playerSite" target="_blank" rel="noopener"></a></small></span><select data-s="player.app"><option value="auto">По системе: IINA на Mac, PotPlayer на Windows</option><option value="iina">IINA</option><option value="potplayer">PotPlayer</option></select></label>
     </section>
 
@@ -68,7 +72,7 @@
         <div class="row"><span>Быстрее</span><span class="keys" data-keys="keysFaster"></span></div>
         <div class="row"><span>Медленнее</span><span class="keys" data-keys="keysSlower"></span></div>
         <div class="row"><span>Обычная скорость 1×</span><span class="keys" data-keys="keysReset"></span></div>
-        <p id="keyHint" role="status"></p>
+        <p class="key-hint" role="status"></p>
       </div>
     </section>
 

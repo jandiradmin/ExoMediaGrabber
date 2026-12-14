@@ -8,7 +8,8 @@ const BUTTONS = {
 };
 const MODS = MG_MAC ? { Ctrl: 'Ctrl', Alt: '⌥ Option', Shift: '⇧ Shift' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
 const MAC_ONLY = ['ytdlp', 'dub'];
-const ACTIONS = { keysFaster: 'Быстрее', keysSlower: 'Медленнее', keysReset: 'Обычная скорость' };
+const ACTIONS = { keysFaster: 'Быстрее', keysSlower: 'Медленнее', keysReset: 'Обычная скорость', keysBigger: 'Окно больше', keysSmaller: 'Окно меньше' };
+const PIP_KEYS = ['keysBigger', 'keysSmaller']; // действуют только в окне «картинка в картинке», не на YouTube
 
 let savedTimer;
 async function save(name) {
@@ -102,7 +103,13 @@ $('#overlay').onchange = (e) => { chrome.storage.local.set({ overlay: e.target.c
 let rec = null; // действие, для которого записываем
 let recTimer;
 
-const hint = (text, warn) => { $('#keyHint').textContent = text; $('#keyHint').className = warn ? 'warn' : ''; };
+// подсказка — под тем списком сочетаний, с которым работаем
+let hintFor = 'keysFaster';
+const hint = (text, warn) => {
+  for (const p of $$('.key-hint')) p.textContent = '';
+  const p = $(`[data-keys="${hintFor}"]`)?.closest('section, .sub')?.querySelector('.key-hint');
+  if (p) { p.textContent = text; p.className = `key-hint${warn ? ' warn' : ''}`; }
+};
 
 function keyLabel(combo) {
   const names = { ...(MG_MAC ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' } : { Meta: 'Win' }), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
@@ -118,6 +125,9 @@ function conflict(combo, action) {
   }
   if (MG_MAC && /^Ctrl\+Arrow/.test(combo)) return { text: `${keyLabel(combo)} в macOS обычно открывает Mission Control или переключает столы, до YouTube может не дойти` };
   if ((MG_MAC ? /^Meta\+Key[WTQNRHML]$/ : /^(Meta\+|Ctrl\+Key[WTNRHLJPFDS]$)/).test(combo)) return { text: `${keyLabel(combo)} использует браузер или система, может не сработать` };
+  if (PIP_KEYS.includes(action)) {
+    return /^(Space|Arrow\w+|Key[KJLM]|Digit[0-3]|Numpad[0-3]|BracketLeft|BracketRight)$/.test(combo) ? { block: true, text: `${keyLabel(combo)} в окне уже занято (пуск, перемотка, громкость, скорость или размер)` } : null;
+  }
   if (/^(Key[KJLMFTCIO]|Digit\d|Space|Arrow\w+|Home|End|Comma|Period|Slash|Equal|Minus|Shift\+(KeyN|KeyP|Comma|Period|Slash))$/.test(combo)) {
     return { text: `${keyLabel(combo)} занято в самом YouTube. Пока сочетание назначено здесь, функция YouTube работать не будет` };
   }
@@ -145,6 +155,7 @@ function renderKeys() {
 
 function startRec(action) {
   rec = action;
+  hintFor = action;
   hint('Нажмите нужное сочетание. Esc — отмена.');
   clearTimeout(recTimer);
   recTimer = setTimeout(() => {
