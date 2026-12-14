@@ -35,6 +35,15 @@
   });
   window.addEventListener('mg-pip-closed', () => { ours = null; });
 
+  // Встроенный плеер YouTube в окне pip.js: раз в секунду просим его сообщать время и состояние.
+  // Таймер — самого окна, иначе плеер не примет сообщение (оно должно прийти от его родителя).
+  window.addEventListener('mg-pip-frame-ping', () => {
+    const w = window.documentPictureInPicture?.window;
+    try {
+      w?.setInterval(`document.querySelector('iframe')?.contentWindow?.postMessage('{"event":"listening","id":1,"channel":"widget"}', '*')`, 1000);
+    } catch {}
+  });
+
   // Alt/⌥ + P. Ловим здесь, с document_start на window: плееры (Prime Video и др.) сами перехватывают клавиши.
   window.addEventListener('keydown', (e) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyP') return;

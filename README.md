@@ -52,7 +52,7 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
 seek, volume and speed controls; the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
-The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 1/2/3/0 window size.
+The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 1/2/3/0 window size.
 
 **Right-click and clean copy.** Right-click the extension icon:
 - **Разрешить правую кнопку (эта вкладка)** — allow right-click on this tab: the site can no longer block the context menu, text selection,

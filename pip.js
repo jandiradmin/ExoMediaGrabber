@@ -115,6 +115,33 @@
     dispatchEvent(new Event('mg-pip-closed')); // pip-hook.js: окно сайта больше не открыто
   }
 
+  // Размер и место окна: размер запоминается при изменении, место ставит и запоминает background.js
+  function care(w, off) {
+    let sizeTimer;
+    const on = (t, type, fn) => { t.addEventListener(type, fn); off.push(() => t.removeEventListener(type, fn)); };
+    on(w, 'resize', () => {
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(() => {
+        size = { width: w.outerWidth, height: w.outerHeight }; // requestWindow принимает размер с рамкой
+        chrome.storage.local.set({ pipSize: size }).catch(() => {});
+      }, 400);
+    });
+
+    // Место окна. Сама страница сдвинуть окно не может (moveTo не работает), а браузер место не запоминает,
+    // поэтому ставит окно background.js через chrome.windows, а здесь следим, куда его перетащили.
+    chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight }).catch(() => {});
+    let last = '';
+    const track = setInterval(() => {
+      const pos = { left: w.screenX, top: w.screenY };
+      const key = `${pos.left},${pos.top}`;
+      if (!last) { last = key; return; } // первая точка — до того, как окно поставили на место
+      if (key === last) return;
+      last = key;
+      chrome.storage.local.set({ pipPos: pos }).catch(() => {});
+    }, 700);
+    off.push(() => clearInterval(track));
+  }
+
   async function openDoc(video) {
     const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
     const width = size?.width || 480;
@@ -257,28 +284,7 @@
     on(d, 'mouseleave', () => { if (!video.paused) d.body.classList.add('idle'); });
     wake();
 
-    let sizeTimer;
-    on(w, 'resize', () => {
-      clearTimeout(sizeTimer);
-      sizeTimer = setTimeout(() => {
-        size = { width: w.outerWidth, height: w.outerHeight }; // requestWindow принимает размер с рамкой
-        chrome.storage.local.set({ pipSize: size }).catch(() => {});
-      }, 400);
-    });
-
-    // Место окна. Сама страница сдвинуть окно не может (moveTo не работает), а браузер место не запоминает,
-    // поэтому ставит окно background.js через chrome.windows, а здесь следим, куда его перетащили.
-    chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight }).catch(() => {});
-    let last = '';
-    const track = setInterval(() => {
-      const pos = { left: w.screenX, top: w.screenY };
-      const key = `${pos.left},${pos.top}`;
-      if (!last) { last = key; return; } // первая точка — до того, как окно поставили на место
-      if (key === last) return;
-      last = key;
-      chrome.storage.local.set({ pipPos: pos }).catch(() => {});
-    }, 700);
-    cur.off.push(() => clearInterval(track));
+    care(w, cur.off);
     w.addEventListener('pagehide', restore, { once: true });
     sendAwake(); // видео могло уже играть
   }
@@ -302,13 +308,22 @@
   }
 
   async function open(video = bestVideo()) {
+    if (isEmbed() && replace) { // мы во встроенном плеере YouTube: окно откроет страница
+      window.top.postMessage({ mgPipFrame: 1, t: video?.currentTime || 0, playing: !!video && !video.paused }, '*');
+      return { ok: true };
+    }
+    if (!video && canDoc()) {
+      if (fcur) { win?.close(); return { ok: true }; }
+      const f = bestFrame();
+      if (f) return toggleFrame(f);
+    }
     if (!video) {
       return { ok: false, error: document.querySelector('iframe')
         ? 'видео во встроенном плеере: щёлкните по нему и нажмите ⌥P ещё раз или кнопку ⧉ над видео'
         : 'на странице нет видео' };
     }
     if (win) { // повторное нажатие закрывает окно
-      const same = cur?.video === video;
+      const same = cur?.video === video && !fcur;
       win.close();
       if (same) return { ok: true };
     }
@@ -321,22 +336,158 @@
       // Видео с защитой (DRM: Prime Video, Netflix и т. п.) в своё окно переносить не пробуем — защищённый
       // поток может не пережить переезд; обычная картинка в картинке браузера с ним работает
       if (canDoc() && !video.mediaKeys) await openDoc(video);
-      else {
-        video.removeAttribute('disablepictureinpicture'); // сайт запретил — но пользователь сам попросил
-        await video.requestPictureInPicture();
-      }
+      else await nativePip(video);
       return { ok: true };
     } catch (e) {
       restore();
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
     }
   }
+
+  // ---- видео во встроенном плеере YouTube с другого сайта (фрейм).
+  // Своё окно браузер открывает только со страницы, а не из фрейма, поэтому в окно переносится весь фрейм.
+  // При переносе он перезагружается — продолжаем с той же секунды (параметр start= у плеера YouTube).
+  // Время спрашиваем у pip.js внутри фрейма сообщениями.
+  const YT_EMBED = /^https?:\/\/(www\.)?youtube(-nocookie)?\.com\/embed\//;
+  let fcur = null; // { frame, parent, next, t, playing, off: [] }
+
+  const isEmbed = () => window !== window.top && YT_EMBED.test(location.href);
+  function bestFrame() {
+    let best = null, score = 0;
+    for (const f of document.querySelectorAll('iframe')) {
+      if (!YT_EMBED.test(f.src)) continue;
+      const r = f.getBoundingClientRect();
+      if (r.width * r.height > score) { score = r.width * r.height; best = f; }
+    }
+    return best;
+  }
+  let askId = 0;
+  function ask(frame) { // { t, playing } от фрейма или null
+    return new Promise((done) => {
+      const id = `${Date.now()}-${++askId}`;
+      const fin = (v) => { removeEventListener('message', got); clearTimeout(timer); done(v); };
+      const got = (e) => { if (e.data?.mgPipTime === id) fin({ t: e.data.t, playing: e.data.playing }); };
+      const timer = setTimeout(() => fin(null), 400);
+      addEventListener('message', got);
+      frame.contentWindow?.postMessage({ mgPipAsk: id }, '*');
+    });
+  }
+  function withTime(src, t, play, mark) {
+    const u = new URL(src);
+    if (mark) u.searchParams.set('mg_pip', mark); else u.searchParams.delete('mg_pip');
+    u.searchParams.set('enablejsapi', '1'); // время и состояние плеер сообщает сам (YouTube IFrame API)
+    u.searchParams.set('origin', location.origin); // куда плееру слать эти сообщения
+    if (t >= 1) u.searchParams.set('start', Math.floor(t)); else u.searchParams.delete('start');
+    u.searchParams.set('autoplay', play ? '1' : '0');
+    return u.href;
+  }
+
+  async function openFrame(frame, st) {
+    st ||= (await ask(frame)) || { t: 0, playing: true };
+    const width = size?.width || 480;
+    const height = size?.height || Math.round(width * 9 / 16);
+    const w = await window.documentPictureInPicture.requestWindow({ width, height });
+    win = w;
+    const d = w.document;
+    d.documentElement.setAttribute('data-mg-pip', '');
+    d.title = document.title;
+    const style = d.createElement('style');
+    style.textContent = `html, body { margin:0; height:100%; background:#000; overflow:hidden; }
+      iframe { position:fixed !important; inset:0 !important; width:100% !important; height:100% !important; border:0 !important;
+        max-width:none !important; max-height:none !important; transform:none !important; margin:0 !important; }
+      .top { position:fixed; top:6px; left:6px; z-index:2; opacity:0; transition:opacity .2s; }
+      body:hover .top { opacity:1; }
+      button { all:unset; box-sizing:border-box; height:28px; min-width:28px; display:grid; place-items:center; border-radius:6px; cursor:pointer;
+        color:#fff; background:rgba(0,0,0,.55); }
+      button:hover { background:rgba(60,60,60,.85); }`;
+    d.head.append(style);
+    d.body.innerHTML = `<div class="top"><button title="Вернуть видео на страницу">${svg(ICON.back)}</button></div>`;
+    const mark = 1000 + Math.floor(Math.random() * 1e6);
+    fcur = { frame, parent: frame.parentNode, next: frame.nextSibling, t: st.t, playing: st.playing, mark, off: [] };
+    // у окна нет адреса — без Referer YouTube покажет «Error 153»; background.js подставит адрес страницы
+    await chrome.runtime.sendMessage({ type: 'pip-referer', id: mark, referer: location.origin + '/' }).catch(() => {});
+    frame.remove(); // перенос всё равно перезагружает фрейм — пусть загрузится один раз, уже с нужной секундой
+    frame.src = withTime(frame.src, st.t, true, mark);
+    d.body.prepend(frame);
+    fcur.playing = true;
+    // В окне скрипты расширения во фрейм не попадают — время берём из сообщений самого плеера
+    const fromPlayer = (e) => {
+      if (!fcur || e.source !== frame.contentWindow) return;
+      let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; }
+      const info = m?.event === 'infoDelivery' || m?.event === 'initialDelivery' ? m.info : null;
+      if (!info) return;
+      if (typeof info.currentTime === 'number') fcur.t = info.currentTime;
+      if (typeof info.playerState === 'number' && info.playerState !== 3 && info.playerState !== -1) {
+        const was = fcur.playing;
+        fcur.playing = info.playerState === 1;
+        if (was !== fcur.playing) sendAwake();
+      }
+    };
+    w.addEventListener('message', fromPlayer);
+    // Плеер отвечает, только если «listening» пришло от его родителя — то есть от окна, а не от страницы.
+    // Так отправить может только код из самого окна: это делает pip-hook.js (на сайтах, где запрещён
+    // код из строк, время не узнаем, и при возврате видео продолжится с момента, когда открыли окно)
+    dispatchEvent(new Event('mg-pip-frame-ping'));
+    d.querySelector('button').addEventListener('click', () => { chrome.runtime.sendMessage({ type: 'focus-tab' }).catch(() => {}); w.close(); });
+    care(w, fcur.off);
+    w.addEventListener('pagehide', restoreFrame, { once: true });
+    sendAwake();
+  }
+
+  function restoreFrame() {
+    if (!fcur) return;
+    const { frame, parent, next, t, playing, mark, off } = fcur;
+    fcur = null;
+    off.forEach((f) => f());
+    chrome.runtime.sendMessage({ type: 'pip-referer', id: mark }).catch(() => {});
+    frame.remove();
+    frame.src = withTime(frame.src, t, playing);
+    if (parent?.isConnected) parent.insertBefore(frame, next?.parentNode === parent ? next : null);
+    else frame.remove(); // окно с плеером на сайте уже закрыли
+    win = null;
+    sendAwake();
+  }
+
+  // Открыть окно для фрейма. Щелчок или клавиша во фрейме дают право открыть окно и странице
+  // (браузер передаёт его родителям), поэтому окно открывает страница по сообщению фрейма.
+  async function toggleFrame(frame, st) {
+    if (fcur) { const same = fcur.frame === frame; win?.close(); if (same) return { ok: true }; }
+    else if (win) win.close();
+    try { await openFrame(frame, st); return { ok: true }; } catch (e) {
+      restoreFrame();
+      return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
+    }
+  }
+
+  addEventListener('message', async (e) => {
+    const m = e.data;
+    if (!m || typeof m !== 'object' || !e.source) return;
+    if (m.mgPipAsk && window !== window.top) { // страница спрашивает время видео во фрейме
+      const v = bestVideo();
+      e.source.postMessage({ mgPipTime: m.mgPipAsk, t: v?.currentTime || 0, playing: !!v && !v.paused && !v.ended }, '*');
+    } else if (m.mgPipFrame && window === window.top) { // фрейм просит окно
+      const f = fcur?.frame.contentWindow === e.source ? fcur.frame
+        : [...document.querySelectorAll('iframe')].find((x) => x.contentWindow === e.source);
+      const r = f && canDoc() ? await toggleFrame(f, { t: m.t, playing: m.playing }) : { ok: false };
+      if (!r.ok) e.source.postMessage({ mgPipNative: 1 }, '*');
+    } else if (m.mgPipNative && window !== window.top) { // не вышло — обычное окно браузера
+      nativePip(bestVideo()).catch(() => {});
+    }
+  });
+
+  async function nativePip(video) {
+    if (!video) return;
+    if (document.pictureInPictureElement === video) return document.exitPictureInPicture();
+    video.removeAttribute('disablepictureinpicture'); // сайт запретил — но пользователь сам попросил
+    return video.requestPictureInPicture();
+  }
+
   // ---- экран не гаснет, пока видео играет в картинке в картинке (наше окно или окно браузера).
   // Сам браузер держит экран, только пока видео видно на вкладке; держит background.js через chrome.power.
   let awakeSent = false;
   function sendAwake(force) {
     const v = cur?.video || document.pictureInPictureElement;
-    const on = keepAwake && !!v && !v.paused && !v.ended;
+    const on = keepAwake && (fcur ? fcur.playing : !!v && !v.paused && !v.ended);
     if (on === awakeSent && !force) return;
     awakeSent = on;
     chrome.runtime.sendMessage({ type: 'pip-awake', on }).catch(() => {});
@@ -345,12 +496,12 @@
   for (const t of ['enterpictureinpicture', 'leavepictureinpicture', 'play', 'pause', 'ended']) addEventListener(t, () => sendAwake(), true);
   addEventListener('pagehide', () => { if (awakeSent) chrome.runtime.sendMessage({ type: 'pip-awake', on: false }).catch(() => {}); });
 
-  window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement, autoState: () => ({ handlerOn, noHandler, autoOpened }), autoOpen };
+  window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement, frameState: () => fcur && { t: fcur.t, playing: fcur.playing, src: fcur.frame.src }, autoState: () => ({ handlerOn, noHandler, autoOpened }), autoOpen };
 
   // Запросы сайта и браузера (pip-hook.js): вместо родного окна — наше
   addEventListener('mg-pip-request', (e) => {
     const v = e.composedPath()[0];
-    if (!replace || !canDoc() || !(v instanceof HTMLVideoElement) || v.mediaKeys) return;
+    if (!replace || !(canDoc() || isEmbed()) || !(v instanceof HTMLVideoElement) || v.mediaKeys) return;
     e.preventDefault();
     open(v);
   }, true);

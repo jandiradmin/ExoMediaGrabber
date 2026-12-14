@@ -123,6 +123,20 @@ async function placePip({ x, y, w, h, bounds }) {
   }
 }
 
+// Встроенный плеер YouTube, перенесённый в окно «картинка в картинке»: у окна нет своего адреса,
+// и YouTube без заголовка Referer показывает «Error 153». На время окна подставляем адрес страницы —
+// только для загрузки этого фрейма (метка mg_pip=<id> в его адресе).
+async function pipReferer({ id, referer }) {
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [id],
+    addRules: referer ? [{
+      id, priority: 1,
+      action: { type: 'modifyHeaders', requestHeaders: [{ header: 'referer', operation: 'set', value: referer }] },
+      condition: { urlFilter: `mg_pip=${id}`, resourceTypes: ['sub_frame'] },
+    }] : [],
+  });
+}
+
 // Пока где-то видео играет в картинке в картинке, экран не гаснет (сам браузер держит экран,
 // только пока видео видно во вкладке). Ключи «вкладка:фрейм» — в storage.session, чтобы пережить перезапуск SW.
 async function setAwake(key, on) {
@@ -199,6 +213,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return;
   }
   if (msg?.type === 'pip-place') { placePip(msg); return; }
+  if (msg?.type === 'pip-referer') { pipReferer(msg).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: e.message })); return true; }
   if (msg?.type === 'pip-awake' && sender.tab) { setAwake(`${sender.tab.id}:${sender.frameId || 0}`, msg.on); return; }
   if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
   if (msg?.type === 'ytdlp') {
