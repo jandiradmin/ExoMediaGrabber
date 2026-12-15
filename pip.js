@@ -7,6 +7,11 @@
 (() => {
   if (window.__mgPip) return;
 
+  // Обращения к расширению. После обновления расширения этот скрипт во вкладке остаётся «осиротевшим»:
+  // chrome.* бросают исключение сразу, без промиса. Окно должно работать и тогда — без запоминания места и размера.
+  const msg = (m) => { try { return chrome.runtime.sendMessage(m).catch(() => {}); } catch { return Promise.resolve(); } };
+  const store = (o) => { try { chrome.storage.local.set(o).catch(() => {}); } catch {} };
+
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
   let auto = true;              // открывать окно само при уходе с вкладки
@@ -124,13 +129,13 @@
       clearTimeout(sizeTimer);
       sizeTimer = setTimeout(() => {
         size = { width: w.outerWidth, height: w.outerHeight }; // requestWindow принимает размер с рамкой
-        chrome.storage.local.set({ pipSize: size }).catch(() => {});
+        store({ pipSize: size });
       }, 400);
     });
 
     // Место окна. Сама страница сдвинуть окно не может (moveTo не работает), а браузер место не запоминает,
     // поэтому ставит окно background.js через chrome.windows, а здесь следим, куда его перетащили.
-    chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight }).catch(() => {});
+    msg({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight });
     let last = '';
     const track = setInterval(() => {
       const pos = { left: w.screenX, top: w.screenY };
@@ -138,7 +143,7 @@
       if (!last) { last = key; return; } // первая точка — до того, как окно поставили на место
       if (key === last) return;
       last = key;
-      chrome.storage.local.set({ pipPos: pos }).catch(() => {});
+      store({ pipPos: pos });
     }, 700);
     off.push(() => clearInterval(track));
   }
@@ -213,7 +218,7 @@
       if (a === 'play') toggle();
       else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; }
       else if (a === 'speed') setRate(1);
-      else if (a === 'back') { chrome.runtime.sendMessage({ type: 'focus-tab' }).catch(() => {}); w.close(); }
+      else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
       else if (e.target === video) toggle();
     });
     on($('.seek'), 'input', () => {
@@ -278,7 +283,7 @@
       let top = bottom ? w.screenY + w.outerHeight - H : w.screenY;
       left = Math.round(Math.min(Math.max(left, sx), sx + s.availWidth - W));
       top = Math.round(Math.min(Math.max(top, sy), sy + s.availHeight - H));
-      chrome.runtime.sendMessage({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: { left, top, width: W, height: H } }).catch(() => {});
+      msg({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: { left, top, width: W, height: H } });
       want = width;
       wantAt = performance.now();
       return width;
@@ -381,7 +386,7 @@
       else await nativePip(video);
       return { ok: true };
     } catch (e) {
-      restore();
+      closeWin(); // окно могло успеть открыться — пустым его не оставляем
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
     }
   }
@@ -448,7 +453,7 @@
     const mark = 1000 + Math.floor(Math.random() * 1e6);
     fcur = { frame, parent: frame.parentNode, next: frame.nextSibling, t: st.t, playing: st.playing, mark, off: [] };
     // у окна нет адреса — без Referer YouTube покажет «Error 153»; background.js подставит адрес страницы
-    await chrome.runtime.sendMessage({ type: 'pip-referer', id: mark, referer: location.origin + '/' }).catch(() => {});
+    await msg({ type: 'pip-referer', id: mark, referer: location.origin + '/' });
     frame.remove(); // перенос всё равно перезагружает фрейм — пусть загрузится один раз, уже с нужной секундой
     frame.src = withTime(frame.src, st.t, true, mark);
     d.body.prepend(frame);
@@ -471,7 +476,7 @@
     // Так отправить может только код из самого окна: это делает pip-hook.js (на сайтах, где запрещён
     // код из строк, время не узнаем, и при возврате видео продолжится с момента, когда открыли окно)
     dispatchEvent(new Event('mg-pip-frame-ping'));
-    d.querySelector('button').addEventListener('click', () => { chrome.runtime.sendMessage({ type: 'focus-tab' }).catch(() => {}); w.close(); });
+    d.querySelector('button').addEventListener('click', () => { msg({ type: 'focus-tab' }); w.close(); });
     care(w, fcur.off);
     const mine = fcur;
     w.addEventListener('pagehide', () => { if (fcur === mine) restoreFrame(); }, { once: true });
@@ -483,7 +488,7 @@
     const { frame, parent, next, t, playing, mark, off } = fcur;
     fcur = null;
     off.forEach((f) => f());
-    chrome.runtime.sendMessage({ type: 'pip-referer', id: mark }).catch(() => {});
+    msg({ type: 'pip-referer', id: mark });
     frame.remove();
     frame.src = withTime(frame.src, t, playing);
     if (parent?.isConnected) parent.insertBefore(frame, next?.parentNode === parent ? next : null);
@@ -498,7 +503,7 @@
     if (fcur) { const same = fcur.frame === frame; closeWin(); if (same) return { ok: true }; }
     else if (win) closeWin();
     try { await openFrame(frame, st); return { ok: true }; } catch (e) {
-      restoreFrame();
+      closeWin();
       return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
     }
   }
@@ -534,11 +539,11 @@
     const on = keepAwake && (fcur ? fcur.playing : !!v && !v.paused && !v.ended);
     if (on === awakeSent && !force) return;
     awakeSent = on;
-    chrome.runtime.sendMessage({ type: 'pip-awake', on }).catch(() => {});
+    msg({ type: 'pip-awake', on });
   }
   // окно браузера (DRM, фреймы) и пауза/пуск видео на странице, пока оно в нём
   for (const t of ['enterpictureinpicture', 'leavepictureinpicture', 'play', 'pause', 'ended']) addEventListener(t, () => sendAwake(), true);
-  addEventListener('pagehide', () => { if (awakeSent) chrome.runtime.sendMessage({ type: 'pip-awake', on: false }).catch(() => {}); });
+  addEventListener('pagehide', () => { if (awakeSent) msg({ type: 'pip-awake', on: false }); });
 
   window.__mgPip = { open, isOpen: () => !!win || !!document.pictureInPictureElement, frameState: () => fcur && { t: fcur.t, playing: fcur.playing, src: fcur.frame.src }, autoState: () => ({ handlerOn, noHandler, autoOpened }), autoOpen };
 
