@@ -18,7 +18,7 @@
     html[data-mg-sidebtn] ${ITEM} .ytLockupMetadataViewModelMenuButton { display: none !important; }
     html[data-mg-sidebtn] ${ITEM} .ytLockupMetadataViewModelTextContainer { padding-right: 0 !important; }
     html:not([data-mg-sidebtn]) .mg-side { display: none !important; }
-    .mg-side { display: flex; flex-wrap: wrap; gap: 0; margin: 4px 0 0 -4px; overflow: visible; opacity: .55; transition: opacity .15s; }
+    .mg-side { display: flex; flex-wrap: wrap; gap: 0; margin: 4px 0 0; opacity: .55; transition: opacity .15s; }
     ${ITEM}:hover .mg-side, .mg-side:focus-within { opacity: 1; }
     .mg-side button { all: unset; box-sizing: border-box; width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%;
       cursor: pointer; color: var(--yt-spec-text-primary, #0f0f0f); }
