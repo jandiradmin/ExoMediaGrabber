@@ -104,7 +104,7 @@
 
   function restore() {
     if (!cur) return;
-    const { video, parent, next, off } = cur;
+    const { video, parent, next, off, kind, host } = cur;
     cur = null;
     off.forEach((f) => f());
     if (parent?.isConnected) {
@@ -114,6 +114,7 @@
     } else {
       video.pause(); // сайт уже перестроил страницу — вернуть некуда
     }
+    if (kind === 'big') { host.remove(); msg({ type: 'big-close' }); } // вкладку — обратно в её окно
     win = null;
     autoOpened = false;
     syncAuto();
@@ -162,13 +163,34 @@
     style.textContent = CSS;
     d.head.append(style);
     d.body.innerHTML = HTML;
+    mount(video, { kind: 'pip', w, keys: d, box: d.body });
+  }
+
+  // ---- окно-плеер. Окно «картинка в картинке» браузер не даёт сделать больше половины экрана
+  // и не пускает на весь экран. Клавиши 3 и 4 (и ⇧ + колесо сверх этого предела) переносят вкладку
+  // в отдельное окно с рамкой, а видео с теми же кнопками закрывает в ней всю страницу.
+  // Вкладка не перезагружается, видео играет дальше. ↩ возвращает вкладку на место.
+  const BIG_CSS = CSS.replace('html, body {', '.box { position:fixed; inset:0;').replaceAll('body.', '.box.');
+  function openBig(video) {
+    const host = document.createElement('div');
+    host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;';
+    host.dataset.mgBig = '';
+    const root = host.attachShadow({ mode: 'closed' });
+    root.innerHTML = `<style>${BIG_CSS}</style><div class="box">${HTML}</div>`;
+    document.documentElement.append(host);
+    mount(video, { kind: 'big', w: window, keys: window, box: root.querySelector('.box'), host });
+  }
+
+  function mount(video, { kind, w, keys, box, host }) {
+    const big = kind === 'big';
     const wasPlaying = !video.paused;
-    cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
-    d.body.prepend(video);
+    cur = { video, parent: video.parentNode, next: video.nextSibling, off: [], kind, host };
+    box.prepend(video);
     if (wasPlaying) video.play().catch(() => {});
 
-    const $ = (s) => d.querySelector(s);
+    const $ = (s) => box.querySelector(s);
     const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); cur.off.push(() => t.removeEventListener(type, fn, opt)); };
+    if (big) $('[data-a=back]').title = 'Вернуть вкладку с видео на место (закрыть окно — значит закрыть вкладку)';
 
     let osdTimer;
     const osd = (text) => {
@@ -181,7 +203,7 @@
 
     const render = () => {
       $('[data-a=play]').innerHTML = svg(video.paused ? ICON.play : ICON.pause);
-      d.body.classList.toggle('paused', video.paused);
+      box.classList.toggle('paused', video.paused);
       $('[data-a=mute]').innerHTML = svg(video.muted || !video.volume ? ICON.mute : ICON.vol);
       $('.vol').value = video.muted ? 0 : Math.round(video.volume * 100);
       $('[data-a=speed]').textContent = rateText(video.playbackRate);
@@ -213,12 +235,12 @@
     };
     const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
 
-    on(d, 'click', (e) => {
+    on(box, 'click', (e) => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'play') toggle();
       else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; }
       else if (a === 'speed') setRate(1);
-      else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
+      else if (a === 'back') { if (big) restore(); else { msg({ type: 'focus-tab' }); w.close(); } }
       else if (e.target === video) toggle();
     });
     on($('.seek'), 'input', () => {
@@ -228,9 +250,10 @@
     on($('.seek'), 'change', () => { seeking = false; });
     on($('.vol'), 'input', () => setVolume(Number($('.vol').value)));
 
-    on(d, 'wheel', (e) => {
+    on(box, 'wheel', (e) => {
       if (e.target.closest?.('input')) return; // над ползунками — их собственное поведение
       e.preventDefault();
+      e.stopPropagation();
       const dir = steps(e);
       if (!dir) return;
       // клавиша из настроек (⇧) — размер окна, Ctrl/⌥/⇧ (и щипок трекпада) — скорость, просто колесо — громкость
@@ -239,7 +262,7 @@
       else if (e.ctrlKey || e.altKey || e.shiftKey) stepRate(dir); else stepVolume(dir);
     }, { passive: false });
 
-    on(d, 'keydown', (e) => {
+    on(keys, 'keydown', (e) => {
       const combo = mgCombo(e);
       if (!combo) return;
       let done = true;
@@ -254,63 +277,102 @@
       else if (combo === 'KeyM') video.muted = !video.muted;
       else if (combo === 'BracketRight') stepRate(1);
       else if (combo === 'BracketLeft') stepRate(-1);
-      else if (/^(Digit|Numpad)[0-3]$/.test(combo)) scale(Number(combo.slice(-1)));
+      else if (/^(Digit|Numpad)[0-4]$/.test(combo)) scale(Number(combo.slice(-1)));
       else if (cfg.keysBigger.includes(combo)) grow(1);
       else if (cfg.keysSmaller.includes(combo)) grow(-1);
+      else if (big && combo === 'Escape' && isFull()) bigSet({ state: 'normal' });
       else done = false;
       if (done) e.preventDefault();
-    });
+      // в окне-плеере под видео живёт страница: её собственные клавиши (на YouTube цифры — перемотка) не пускаем
+      if (big && (done || !e.metaKey)) e.stopImmediatePropagation();
+    }, big);
 
-    // Размер окна. 0 — родной размер видео, 1 — +25 %, 2 — +50 %, 3 — самое большое, какое позволяет браузер
-    // (половина экрана, на котором окно). ⇧ + колесо и + / − — плавно, по 10 %. Угол окна, ближний к краю
-    // экрана, остаётся на месте, чтобы окно не уезжало за край.
+    // Размер окна. 0 — родной размер видео, 1 — +25 %, 2 — +50 %. В «картинке в картинке» окно не больше
+    // половины экрана; 3 (весь экран с рамкой), 4 (полный экран) и ⇧ + колесо сверх половины открывают окно-плеер.
+    // ⇧ + колесо и + / − — плавно, по 10 %. Угол окна, ближний к краю экрана, остаётся на месте.
     const aspect = () => (video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16);
     const natural = () => video.videoWidth || 640;
-    let want = 0, wantAt = 0; // ширина, о которой уже попросили: окно меняется не мгновенно
-    function fit(width) {
-      const s = w.screen;
-      const fw = w.outerWidth - w.innerWidth, fh = w.outerHeight - w.innerHeight;
-      // браузер не даёт окну «картинка в картинке» быть больше половины экрана по ширине и высоте
-      const maxW = Math.floor(s.availWidth / 2) - fw, maxH = Math.floor(s.availHeight / 2) - fh;
-      width = Math.max(200, Math.min(Math.round(width), maxW));
+    const frame = () => [w.outerWidth - w.innerWidth, w.outerHeight - w.innerHeight];
+    const screenBox = () => { const s = w.screen; return { left: s.availLeft ?? 0, top: s.availTop ?? 0, width: s.availWidth, height: s.availHeight }; };
+    const isFull = () => w.outerWidth >= w.screen.width && w.outerHeight >= w.screen.height;
+    const isFilled = () => { const s = screenBox(); return !isFull() && Math.abs(w.outerWidth - s.width) < 8 && Math.abs(w.outerHeight - s.height) < 8; };
+    // Наибольшая ширина видео: «картинка в картинке» — половина экрана, окно-плеер — весь экран
+    const limit = (part) => { const s = screenBox(), [fw, fh] = frame(); return { w: Math.floor(s.width * part) - fw, h: Math.floor(s.height * part) - fh }; };
+    function bounds(width, lim) {
+      const s = screenBox(), [fw, fh] = frame();
+      width = Math.max(200, Math.round(width));
       let height = Math.round(width * aspect());
-      if (height > maxH) { height = maxH; width = Math.round(height / aspect()); }
+      if (width > lim.w) { width = lim.w; height = Math.round(width * aspect()); }
+      if (height > lim.h) { height = lim.h; width = Math.round(height / aspect()); }
       const W = width + fw, H = height + fh;
-      const sx = s.availLeft ?? 0, sy = s.availTop ?? 0;
-      const right = w.screenX + w.outerWidth / 2 > sx + s.availWidth / 2;
-      const bottom = w.screenY + w.outerHeight / 2 > sy + s.availHeight / 2;
+      const right = w.screenX + w.outerWidth / 2 > s.left + s.width / 2;
+      const bottom = w.screenY + w.outerHeight / 2 > s.top + s.height / 2;
       let left = right ? w.screenX + w.outerWidth - W : w.screenX;
       let top = bottom ? w.screenY + w.outerHeight - H : w.screenY;
-      left = Math.round(Math.min(Math.max(left, sx), sx + s.availWidth - W));
-      top = Math.round(Math.min(Math.max(top, sy), sy + s.availHeight - H));
-      msg({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: { left, top, width: W, height: H } });
-      want = width;
+      left = Math.round(Math.min(Math.max(left, s.left), s.left + s.width - W));
+      top = Math.round(Math.min(Math.max(top, s.top), s.top + s.height - H));
+      return { left, top, width: W, height: H, inner: width };
+    }
+    let want = 0, wantAt = 0; // ширина, о которой уже попросили: окно меняется не мгновенно
+    function fit(width) {
+      const b = bounds(width, limit(big ? 1 : 0.5));
+      const { inner, ...rect } = b;
+      if (big) bigSet({ bounds: rect });
+      else msg({ type: 'pip-place', x: w.screenX, y: w.screenY, w: w.outerWidth, h: w.outerHeight, bounds: rect });
+      want = inner;
       wantAt = performance.now();
-      return width;
+      return inner;
     }
     const pct = (width) => `${Math.round((width / natural()) * 100)} %`;
+    let before = null; // окно-плеер до клавиши 3 — чтобы вернуть прежний размер
     function scale(n) {
-      if (n === 3) { fit(Infinity); osd('Самое большое окно'); return; }
+      if (n === 3 || n === 4) {
+        if (!big) { goBig(n === 4 ? 'full' : 'fill'); return; }
+        if (n === 4) { bigSet({ state: isFull() ? 'normal' : 'fullscreen' }); return; }
+        if (isFilled() && before) { bigSet({ bounds: before }); before = null; osd('Прежний размер'); return; }
+        before = isFull() ? before : { left: w.screenX, top: w.screenY, width: w.outerWidth, height: w.outerHeight };
+        bigSet({ bounds: screenBox() });
+        osd('Весь экран');
+        return;
+      }
       const width = fit(natural() * [1, 1.25, 1.5][n]);
       osd(`Размер ${pct(width)}`);
     }
     function grow(dir) {
       const from = performance.now() - wantAt < 600 ? want : w.innerWidth;
-      const width = fit(from * (dir > 0 ? 1.1 : 1 / 1.1));
+      const target = from * (dir > 0 ? 1.1 : 1 / 1.1);
+      const lim = limit(0.5);
+      if (!big && dir > 0 && (target > lim.w + 1 || target * aspect() > lim.h + 1)) {
+        const { inner, ...rect } = bounds(target, limit(1)); // больше половины экрана — уже окно-плеер
+        goBig(rect);
+        return;
+      }
+      const width = fit(target);
       osd(`Размер ${pct(width)}`);
     }
+
+    // Из «картинки в картинке» в окно-плеер: 'fill' — весь экран с рамкой, 'full' — полный экран, или место и размер
+    async function goBig(how) {
+      const rect = typeof how === 'object' ? how : screenBox();
+      closeWin(); // видео вернулось на страницу
+      const r = await msg({ type: 'big-open', bounds: rect, full: how === 'full' });
+      if (!r?.ok) { note(`Окно-плеер: ${r?.error || 'расширение обновлено — перезагрузите страницу'}`); return; }
+      openBig(video);
+    }
+    function bigSet(m) { msg({ type: 'big-set', ...m }); }
 
     // Кнопки прячутся, когда мышь неподвижна и видео играет
     let idleTimer;
     const wake = () => {
-      d.body.classList.remove('idle');
+      box.classList.remove('idle');
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => { if (!video.paused) d.body.classList.add('idle'); }, 2000);
+      idleTimer = setTimeout(() => { if (!video.paused) box.classList.add('idle'); }, 2000);
     };
-    on(d, 'mousemove', wake);
-    on(d, 'mouseleave', () => { if (!video.paused) d.body.classList.add('idle'); });
+    on(box, 'mousemove', wake);
+    on(box, 'mouseleave', () => { if (!video.paused) box.classList.add('idle'); });
     wake();
 
+    if (big) { sendAwake(); return; }
     care(w, cur.off);
     // окно закрывается не сразу: к тому времени может быть открыто новое — его видео не трогаем
     const mine = cur;
@@ -355,6 +417,7 @@
   }
 
   async function openNow(video = bestVideo() || cur?.video) { // видео уже в окне — тогда повторное нажатие его закроет
+    if (cur?.kind === 'big') { const v = cur.video; restore(); video = v; } // из окна-плеера — в «картинку в картинке»
     if (isEmbed() && replace) { // мы во встроенном плеере YouTube: окно откроет страница
       window.top.postMessage({ mgPipFrame: 1, t: video?.currentTime || 0, playing: !!video && !video.paused }, '*');
       return { ok: true };

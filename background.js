@@ -131,6 +131,44 @@ async function placePip({ x, y, w, h, bounds }) {
   }
 }
 
+// Окно-плеер (pip.js): вкладка с видео переезжает в отдельное окно с рамкой, которое можно сделать любого
+// размера и развернуть на весь экран. Откуда она приехала — в storage.session, чтобы вернуть её на место.
+async function bigOpen(tab, { bounds, full }) {
+  if (!tab) return { ok: false, error: 'нет вкладки' };
+  const { big = {} } = await chrome.storage.session.get('big');
+  const from = await chrome.windows.get(tab.windowId);
+  if (from.type !== 'popup') big[tab.id] = { windowId: tab.windowId, index: tab.index };
+  await chrome.storage.session.set({ big });
+  const win = from.type === 'popup' ? from : await chrome.windows.create({ tabId: tab.id, type: 'popup', focused: true, ...bounds });
+  if (full) await chrome.windows.update(win.id, { state: 'fullscreen' });
+  return { ok: true };
+}
+async function bigSet(tab, { bounds, state }) {
+  const win = tab && await chrome.windows.get(tab.windowId).catch(() => null);
+  if (win?.type !== 'popup') return;
+  if (bounds && win.state !== 'normal') {
+    await chrome.windows.update(win.id, { state: 'normal' });
+    await new Promise((r) => setTimeout(r, 700)); // macOS выводит окно из полного экрана не мгновенно
+  }
+  await chrome.windows.update(win.id, bounds || { state }).catch(() => {});
+}
+async function bigClose(tab) {
+  if (!tab) return;
+  const { big = {} } = await chrome.storage.session.get('big');
+  const home = big[tab.id];
+  delete big[tab.id];
+  await chrome.storage.session.set({ big });
+  const win = await chrome.windows.get(tab.windowId).catch(() => null);
+  if (win?.type !== 'popup') return;
+  try {
+    await chrome.tabs.move(tab.id, { windowId: home.windowId, index: home.index });
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(home.windowId, { focused: true });
+  } catch {
+    await chrome.windows.create({ tabId: tab.id, focused: true }); // прежнее окно уже закрыли
+  }
+}
+
 // Встроенный плеер YouTube, перенесённый в окно «картинка в картинке»: у окна нет своего адреса,
 // и YouTube без заголовка Referer показывает «Error 153». На время окна подставляем адрес страницы —
 // только для загрузки этого фрейма (метка mg_pip=<id> в его адресе).
@@ -355,6 +393,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return;
   }
   if (msg?.type === 'pip-place') { placePip(msg); return; }
+  if (msg?.type === 'big-open') { bigOpen(sender.tab, msg).then(reply, (e) => reply({ ok: false, error: e.message })); return true; }
+  if (msg?.type === 'big-set') { bigSet(sender.tab, msg).catch(() => {}); return; }
+  if (msg?.type === 'big-close') { bigClose(sender.tab).catch(() => {}); return; }
   if (msg?.type === 'pip-referer') { pipReferer(msg).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: e.message })); return true; }
   if (msg?.type === 'pip-awake' && sender.tab) { setAwake(`${sender.tab.id}:${sender.frameId || 0}`, msg.on); return; }
   if (msg?.type === 'unlock-tab') { unlockTabState(sender.tab).then((on) => reply({ on })); return true; }
