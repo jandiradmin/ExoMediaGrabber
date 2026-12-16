@@ -84,6 +84,7 @@
     if (soundId !== id) {
       const { volume, rate } = recall();
       if (c.keepVolume && Number.isFinite(volume) && player.getVolume() !== volume) player.setVolume(volume);
+      shareVolume(player);
       if (c.keepSpeed && Number.isFinite(rate) && !player.getVideoData().isLive) setRate(player, rate, true);
       soundId = id;
     }
@@ -101,6 +102,28 @@
   for (const t of ['loadeddata', 'canplay', 'playing']) {
     addEventListener(t, (e) => { if (e.target.closest?.('#movie_player')) prepare(); }, true);
   }
+
+  // Громкость плеера для окна «картинка в картинке»: у громких роликов YouTube приглушает сам элемент video,
+  // и по нему окно показало бы, например, 43 % вместо 80 %
+  const shareVolume = (p) => { try { document.documentElement.dataset.mgYtVolume = p.getVolume(); } catch {} };
+  addEventListener('volumechange', () => { const p = playerOf(); if (p) shareVolume(p); }, true);
+  // Громкость и скорость из окна «картинка в картинке» (pip.js): передаём плееру и запоминаем,
+  // иначе плеер вернёт свои значения
+  document.addEventListener('mg-yt-sound', (e) => {
+    const p = document.querySelector('#movie_player');
+    if (typeof p?.setVolume !== 'function') return;
+    let s; try { s = JSON.parse(e.detail); } catch { return; }
+    if (Number.isFinite(s.volume)) {
+      p.setVolume(s.volume);
+      if (s.muted || s.volume === 0) p.mute(); else p.unMute();
+      remember({ volume: s.volume });
+      shareVolume(p);
+    }
+    if (Number.isFinite(s.rate)) {
+      if (s.rate >= 0.25 && s.rate <= 2) p.setPlaybackRate(s.rate);
+      if (!p.getVideoData?.()?.isLive) remember({ rate: s.rate });
+    }
+  });
 
   // Меню и ползунок самого YouTube: запоминаем, только если недавно был жест пользователя,
   // иначе сохранился бы сброс, который плеер делает при загрузке ролика

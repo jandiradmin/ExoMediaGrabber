@@ -12,6 +12,13 @@
   const msg = (m) => { try { return chrome.runtime.sendMessage(m).catch(() => {}); } catch { return Promise.resolve(); } };
   const store = (o) => { try { chrome.storage.local.set(o).catch(() => {}); } catch {} };
 
+  // Громкость, которую видит пользователь: на YouTube — громкость плеера (youtube-player.js кладёт её в <html>),
+  // элемент video там бывает тише из-за выравнивания громкости роликов
+  let video0 = null;
+  const shownVolume = () => {
+    const yt = document.documentElement.dataset.mgYtVolume;
+    return yt !== undefined && location.hostname.endsWith('youtube.com') ? Number(yt) : Math.round((video0?.volume ?? 1) * 100);
+  };
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
   let auto = true;              // открывать окно само при уходе с вкладки
@@ -183,7 +190,7 @@
       $('[data-a=play]').innerHTML = svg(video.paused ? ICON.play : ICON.pause);
       d.body.classList.toggle('paused', video.paused);
       $('[data-a=mute]').innerHTML = svg(video.muted || !video.volume ? ICON.mute : ICON.vol);
-      $('.vol').value = video.muted ? 0 : Math.round(video.volume * 100);
+      $('.vol').value = video.muted ? 0 : shownVolume();
       $('[data-a=speed]').textContent = rateText(video.playbackRate);
       const live = !Number.isFinite(video.duration);
       $('.seek').hidden = live;
@@ -196,19 +203,24 @@
     render();
 
     const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
+    // На YouTube громкость и скорость держит сам плеер: меняем их и через него (youtube-player.js),
+    // иначе он вернёт свои при следующем ролике, рекламе или смене качества
+    const tellSite = (part) => document.dispatchEvent(new CustomEvent('mg-yt-sound', { detail: JSON.stringify(part) }));
     const setVolume = (v) => {
       v = Math.min(100, Math.max(0, Math.round(v)));
       video.volume = v / 100;
       video.muted = v === 0;
+      tellSite({ volume: v });
       osd(`Громкость ${v}%`);
     };
     const setRate = (r) => {
       r = Math.min(4, Math.max(0.1, Math.round(r * 100) / 100));
       video.playbackRate = r;
+      tellSite({ rate: r });
       osd(`Скорость ${rateText(r)}`);
     };
     const stepVolume = (dir) => {
-      const now = video.muted ? 0 : video.volume * 100;
+      const now = video.muted ? 0 : shownVolume();
       setVolume((Math.round(now / cfg.volStep) + dir) * cfg.volStep);
     };
     const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
@@ -216,7 +228,7 @@
     on(d, 'click', (e) => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'play') toggle();
-      else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; }
+      else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
       else if (a === 'speed') setRate(1);
       else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
       else if (e.target === video) toggle();
