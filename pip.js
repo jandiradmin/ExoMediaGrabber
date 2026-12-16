@@ -171,12 +171,12 @@
     const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); cur.off.push(() => t.removeEventListener(type, fn, opt)); };
 
     let osdTimer;
-    const osd = (text) => {
+    const osd = (text, ms = 900) => {
       const el = $('.osd');
       el.textContent = text;
       el.style.display = 'block';
       clearTimeout(osdTimer);
-      osdTimer = setTimeout(() => { el.style.display = 'none'; }, 900);
+      osdTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
     };
 
     const render = () => {
@@ -315,6 +315,9 @@
     wake();
 
     care(w, cur.off);
+    // скрипт «осиротел» после обновления расширения: место и размер не запомнятся, пока страницу не перезагрузят
+    let alive = false; try { alive = !!chrome.runtime?.id; } catch {}
+    if (!alive) osd('Расширение обновлено — перезагрузите страницу, чтобы окно запоминало место и размер', 6000);
     // окно закрывается не сразу: к тому времени может быть открыто новое — его видео не трогаем
     const mine = cur;
     w.addEventListener('pagehide', () => { if (cur === mine) restore(); }, { once: true });
