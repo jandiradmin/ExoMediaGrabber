@@ -2,7 +2,7 @@
 // var, а не const: на YouTube файл попадает в один мир дважды (youtube.js и overlay.js).
 var MG_DEFAULTS = {
   youtube: {
-    grid: true, cols: 10, minw: 220, noShorts: true, noGames: true,
+    grid: true, cols: 10, minw: 220, noShorts: true, noGames: true, sideButtons: true, // sideButtons: пункты «⋮» кнопками у роликов справа
     quality: 'highres', keepVolume: true, keepSpeed: true,
     volume: true, volStep: 10,
     speed: true, speedStep: 0.1, wheelMods: ['Ctrl', 'Alt'],
