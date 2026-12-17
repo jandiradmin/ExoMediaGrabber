@@ -2,6 +2,8 @@
 
 [English](README.md) · **Русский** · Страница и инструкция: https://exokey.top/mediagrabber/
 
+<a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+
 ![Кнопки на видео и скорость колесом мыши](docs/youtube.jpg)
 
 Находит на странице картинки, видео, аудио, документы и ссылки на стримы, показывает превью,
@@ -198,3 +200,6 @@ mkdir -p offline_models/silero && curl -L -o offline_models/silero/v5_ru.pt http
 ## Лицензия
 [MIT](LICENSE). SoniTranslate — отдельный проект под Apache 2.0. Кадры на скриншотах: Big Buck Bunny, © Blender Foundation, CC BY 3.0.
 Media Grabber не связан с YouTube, Instagram, IINA и PotPlayer.
+
+## Поддержать
+Media Grabber бесплатный. Если он вам полезен, можно [угостить автора кофе ☕](https://buymeacoffee.com/exokey). Ссылка есть и в расширении: кнопка ☕ на странице результатов и внизу настроек.

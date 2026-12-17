@@ -2,6 +2,8 @@
 
 **English** · [Русский](README.ru.md) · Guide: https://exokey.top/mediagrabber/
 
+<a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
+
 A browser extension for Chrome, Vivaldi, Edge and Brave. It finds the images, video, audio and documents on a page and saves the ones you pick,
 puts small download buttons on videos, and gives YouTube a denser home grid, mouse-wheel volume and speed control. Free, open source.
 
@@ -93,3 +95,6 @@ Download only what you have the right to, and follow the rules of the sites you 
 ## License
 [MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny, © Blender Foundation, CC BY 3.0.
 Media Grabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
+
+## Support
+Media Grabber is free. If it helps you, you can [buy me a coffee ☕](https://buymeacoffee.com/exokey). The link is also in the extension: the ☕ button on the results page and at the bottom of the options.
