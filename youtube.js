@@ -103,7 +103,7 @@
       <hr>
       <label><input type="checkbox" data-k="noShorts"> Скрыть Shorts</label>
       <label><input type="checkbox" data-k="noGames"> Скрыть игры (Playables)</label>
-      <label><input type="checkbox" data-k="sideButtons"> Кнопки вместо «⋮» у роликов справа</label>
+      <label><input type="checkbox" data-k="sideButtons"> Кнопки меню «⋮» под роликами справа</label>
       <hr>
       <label><input type="checkbox" data-k="volume"> Громкость колесом над видео</label>
       <label><input type="checkbox" data-k="speed"> Управление скоростью</label>
