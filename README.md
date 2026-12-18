@@ -45,7 +45,7 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 
 **YouTube**
 - Home grid of up to 10 columns; Shorts and games can be hidden. The grid icon in the YouTube header opens quick settings.
-- On the watch page, the ⋮ menu of each video on the right becomes a row of buttons under its title (Add to queue, Save, Share and the rest); each presses the same item of YouTube's own menu.
+- On the watch page, the ⋮ menu of each video on the right becomes a row of buttons under its title (Add to queue, Save, Share and the rest); each presses the same item of YouTube's own menu. The ⋮ itself stays.
 - Wheel over the player changes the volume. Ctrl or Alt (⌥) + wheel changes the speed in 0.1 steps, from 0.1× to 4×.
   It is enough to point at the video: the browser does not have to be the active app.
 - Ctrl or Alt (⌥) + ↑ / ↓ changes the speed from the keyboard (here the browser must be active).
