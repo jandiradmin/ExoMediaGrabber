@@ -204,6 +204,7 @@ function renderChips() {
       else state.types.add(t.id);
       renderChips();
       applyFilter();
+      save();
     };
     chips.append(b);
   }
@@ -356,6 +357,8 @@ function visibleSelected() {
 
 // Ссылки на страницы не скачиваем: их можно только скопировать
 const downloadable = () => visibleSelected().filter((it) => it.kind !== 'link');
+// Что можно сложить в плейлист: видео, аудио и стримы по http(s)
+const playable = (it) => ['video', 'audio', 'stream'].includes(it.kind) && /^https?:/.test(it.url);
 function onlyLinksToast() { toast('Ссылки на страницы не скачиваются, их можно скопировать: «Копировать ссылки»'); }
 
 function updateSelectionUI() {
@@ -367,6 +370,9 @@ function updateSelectionUI() {
   $('#download').disabled = disabled;
   $('#saveDir').disabled = disabled;
   $('#copyLinks').disabled = !n;
+  const p = visibleSelected().filter(playable).length;
+  $('#playlist').disabled = !p || state.busy;
+  $('#playlist').textContent = p > 1 ? `▶ Плейлист (${p})` : '▶ Плейлист';
 }
 
 let player = mgPlayer();
@@ -414,7 +420,7 @@ $('#selType').onchange = (e) => {
   const type = e.target.value;
   e.target.value = '';
   if (!type) return;
-  if (!state.types.has(type)) { state.types.add(type); renderChips(); applyFilter(); }
+  if (!state.types.has(type)) { state.types.add(type); renderChips(); applyFilter(); save(); }
   let n = 0;
   for (const i of state.visible) if (i.kind === type) { state.selected.add(i.url); n++; }
   updateSelectionUI();
@@ -432,7 +438,7 @@ document.addEventListener('keydown', (e) => {
 let qTimer;
 $('#search').oninput = (e) => {
   clearTimeout(qTimer);
-  qTimer = setTimeout(() => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); }, 120);
+  qTimer = setTimeout(() => { state.q = e.target.value.trim().toLowerCase(); applyFilter(); save(); }, 120);
 };
 $('#minW').oninput = (e) => { state.minW = Number(e.target.value) || 0; applyFilter(); save(); };
 $('#minH').oninput = (e) => { state.minH = Number(e.target.value) || 0; applyFilter(); save(); };
@@ -456,7 +462,8 @@ $('#options').onclick = () => chrome.runtime.openOptionsPage();
 
 function save() {
   chrome.storage.local.set({
-    prefs: { minW: state.minW, minH: state.minH, sort: state.sort, zoom: $('#zoom').value, view: state.view, byType: $('#byType').checked },
+    prefs: { minW: state.minW, minH: state.minH, sort: state.sort, zoom: $('#zoom').value, view: state.view, byType: $('#byType').checked,
+      types: [...state.types], q: $('#search').value },
   });
 }
 async function loadPrefs() {
@@ -467,6 +474,9 @@ async function loadPrefs() {
   $('#sort').value = state.sort;
   if (prefs.zoom) { $('#zoom').value = prefs.zoom; document.documentElement.style.setProperty('--card', `${prefs.zoom}px`); }
   $('#byType').checked = !!prefs.byType;
+  // какие типы показаны (чипы) и строка фильтра — как в прошлый раз
+  if (Array.isArray(prefs.types)) state.types = new Set(prefs.types.filter((t) => TYPE_ORDER[t] !== undefined));
+  if (prefs.q) { $('#search').value = prefs.q; state.q = prefs.q.trim().toLowerCase(); }
   setView(prefs.view === 'list' ? 'list' : 'grid');
 }
 
@@ -638,6 +648,30 @@ function pageJob(btn, action) {
 }
 $('#ytdlp').onclick = () => pageJob('#ytdlp');
 $('#dub').onclick = () => pageJob('#dub', 'dub');
+
+// Плейлист .m3u из выбранных видео и аудио: сохраняется в Загрузки/<папка>/ и открывается в плеере.
+// Плеер (IINA, PotPlayer) получает файл целиком, поэтому ролики идут подряд, а список виден в его панели плейлиста.
+$('#playlist').onclick = async () => {
+  const list = visibleSelected().filter(playable);
+  if (!list.length) { toast('Выберите видео или аудио'); return; }
+  const folder = folderName();
+  const lines = ['#EXTM3U', `#PLAYLIST:${state.pageTitle || folder}`];
+  for (const it of list) lines.push(`#EXTINF:-1,${it.name.replace(/[\r\n]+/g, ' ')}`, it.url);
+  const url = `data:audio/x-mpegurl;charset=utf-8,${encodeURIComponent(lines.join('\n') + '\n')}`;
+  let id;
+  try {
+    id = await chrome.downloads.download({ url, filename: `${folder}/${folder}.m3u`, conflictAction: 'overwrite', saveAs: false });
+  } catch (e) { toast(`Не удалось сохранить плейлист: ${e.message}`, 5000); return; }
+  if (!await finished(id)) { toast('Не удалось сохранить плейлист', 5000); return; }
+  const [d] = await chrome.downloads.search({ id });
+  if (!player) { toast(`Плейлист сохранён: Загрузки/${folder}/${folder}.m3u`, 5000); return; }
+  if (!await mgPlayerReady(player)) return;
+  const a = document.createElement('a');
+  // IINA берёт адрес file://, PotPlayer (Windows) — обычный путь к файлу
+  a.href = player.href(d.filename.startsWith('/') ? `file://${d.filename.split('/').map(encodeURIComponent).join('/')}` : d.filename);
+  a.click();
+  toast(`Плейлист из ${list.length} — открываю в ${player.name}. Файл: Загрузки/${folder}/${folder}.m3u`, 5000);
+};
 
 $('#copyLinks').onclick = async () => {
   const list = visibleSelected().filter((i) => !i.url.startsWith('data:'));
