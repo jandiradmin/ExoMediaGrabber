@@ -38,6 +38,23 @@
   });
   window.addEventListener('mg-pip-closed', () => { ours = null; });
 
+  // Пока видео в окне pip.js (метка data-mg-in-pip), его pause() со стороны сайта не выполняется: плееры вроде
+  // Playerjs ставят паузу, когда их место на странице опустело или видео сменило документ. Кнопки окна
+  // работают из изолированного мира pip.js, где pause() родная, — их это не касается.
+  const media = HTMLMediaElement.prototype;
+  const origPause = media.pause;
+  let told = false;
+  Object.defineProperty(media, 'pause', {
+    configurable: true, writable: true,
+    value: function pause() {
+      if (this.hasAttribute?.('data-mg-in-pip') && !this.ended) {
+        if (!told) { told = true; console.info('Media Grabber: сайт поставил видео в окне «картинка в картинке» на паузу — пропущено'); }
+        return;
+      }
+      return origPause.call(this);
+    },
+  });
+
   // Встроенный плеер YouTube в окне pip.js: раз в секунду просим его сообщать время и состояние.
   // Таймер — самого окна, иначе плеер не примет сообщение (оно должно прийти от его родителя).
   window.addEventListener('mg-pip-frame-ping', () => {

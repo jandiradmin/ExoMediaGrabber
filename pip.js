@@ -172,6 +172,10 @@
     d.body.innerHTML = HTML;
     const wasPlaying = !video.paused;
     cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
+    // pip-hook.js: пока видео здесь, плеер сайта не может поставить его на паузу (Playerjs на filmix и др.
+    // останавливает ролик, когда его место на странице опустело). Пауза из окна идёт мимо этой защиты.
+    video.setAttribute('data-mg-in-pip', '');
+    cur.off.push(() => video.removeAttribute('data-mg-in-pip'));
     d.body.prepend(video);
     if (wasPlaying) video.play().catch(() => {});
 
