@@ -107,6 +107,9 @@
   // и по нему окно показало бы, например, 43 % вместо 80 %
   const shareVolume = (p) => { try { document.documentElement.dataset.mgYtVolume = p.getVolume(); } catch {} };
   addEventListener('volumechange', () => { const p = playerOf(); if (p) shareVolume(p); }, true);
+  // Окно «картинка в картинке» (pip.js) спрашивает громкость перед каждым шагом: видео тогда в другом документе,
+  // и его volumechange досюда не доходит
+  document.addEventListener('mg-yt-volume-ask', () => { const p = document.querySelector('#movie_player'); if (typeof p?.getVolume === 'function') shareVolume(p); });
   // Громкость и скорость из окна «картинка в картинке» (pip.js): передаём плееру и запоминаем,
   // иначе плеер вернёт свои значения
   document.addEventListener('mg-yt-sound', (e) => {

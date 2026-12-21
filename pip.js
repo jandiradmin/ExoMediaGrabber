@@ -16,6 +16,8 @@
   // элемент video там бывает тише из-за выравнивания громкости роликов
   let video0 = null;
   const shownVolume = () => {
+    // плеер мог сменить громкость, пока видео в окне: его volumechange сюда не доходит, поэтому спрашиваем сейчас
+    document.dispatchEvent(new CustomEvent('mg-yt-volume-ask'));
     const yt = document.documentElement.dataset.mgYtVolume;
     return yt !== undefined && location.hostname.endsWith('youtube.com') ? Number(yt) : Math.round((video0?.volume ?? 1) * 100);
   };
@@ -231,7 +233,7 @@
       else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
       else if (a === 'speed') setRate(1);
       else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
-      else if (e.target === video) toggle();
+      else if (e.target === video && performance.now() - lastWheelAt > 500) toggle(); // касание трекпада посреди прокрутки — не пауза
     });
     on($('.seek'), 'input', () => {
       seeking = true;
@@ -240,11 +242,14 @@
     on($('.seek'), 'change', () => { seeking = false; });
     on($('.vol'), 'input', () => setVolume(Number($('.vol').value)));
 
+    let lastWheelAt = 0;
     on(d, 'wheel', (e) => {
-      if (e.target.closest?.('input')) return; // над ползунками — их собственное поведение
       e.preventDefault();
+      lastWheelAt = performance.now();
       const dir = steps(e);
       if (!dir) return;
+      // над полосой перемотки колесо перематывает на 5 с; над ползунком громкости и везде ещё — как ниже
+      if (e.target.closest?.('.seek') && !(e.ctrlKey || e.altKey || e.shiftKey || e.metaKey)) { video.currentTime += dir * 5; return; }
       // клавиша из настроек (⇧) — размер окна, Ctrl/⌥/⇧ (и щипок трекпада) — скорость, просто колесо — громкость
       const mod = { Shift: e.shiftKey, Meta: e.metaKey, Alt: e.altKey, Ctrl: e.ctrlKey }[sizeWheel];
       if (mod) grow(dir);
