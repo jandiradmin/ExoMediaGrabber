@@ -14,12 +14,11 @@
 
   // Громкость, которую видит пользователь: на YouTube — громкость плеера (youtube-player.js кладёт её в <html>),
   // элемент video там бывает тише из-за выравнивания громкости роликов
-  let video0 = null;
-  const shownVolume = () => {
+  const shownVolume = (video) => {
     // плеер мог сменить громкость, пока видео в окне: его volumechange сюда не доходит, поэтому спрашиваем сейчас
     document.dispatchEvent(new CustomEvent('mg-yt-volume-ask'));
     const yt = document.documentElement.dataset.mgYtVolume;
-    return yt !== undefined && location.hostname.endsWith('youtube.com') ? Number(yt) : Math.round((video0?.volume ?? 1) * 100);
+    return yt !== undefined && location.hostname.endsWith('youtube.com') ? Number(yt) : Math.round(video.volume * 100);
   };
   let cfg = mgMerge('youtube'); // шаги и клавиши громкости/скорости — общие с YouTube
   let replace = true;           // заменять картинку в картинке сайтов и браузера на наше окно
@@ -188,11 +187,12 @@
       osdTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
     };
 
+    let heldVol = null, heldRate = null, ourChange = 0; // см. ниже: что выбрано в окне и когда
     const render = () => {
       $('[data-a=play]').innerHTML = svg(video.paused ? ICON.play : ICON.pause);
       d.body.classList.toggle('paused', video.paused);
       $('[data-a=mute]').innerHTML = svg(video.muted || !video.volume ? ICON.mute : ICON.vol);
-      $('.vol').value = video.muted ? 0 : shownVolume();
+      $('.vol').value = video.muted ? 0 : heldVol ?? shownVolume(video);
       $('[data-a=speed]').textContent = rateText(video.playbackRate);
       const live = !Number.isFinite(video.duration);
       $('.seek').hidden = live;
@@ -208,21 +208,47 @@
     // На YouTube громкость и скорость держит сам плеер: меняем их и через него (youtube-player.js),
     // иначе он вернёт свои при следующем ролике, рекламе или смене качества
     const tellSite = (part) => document.dispatchEvent(new CustomEvent('mg-yt-sound', { detail: JSON.stringify(part) }));
+    // Другие сайты (плееры вроде Playerjs) возвращают свою громкость и скорость, а некоторые ставят видео
+    // на паузу, когда громкость меняет не их интерфейс. Пока окно открыто, держим выбранное в окне
+    // и снимаем такую паузу. На YouTube это делает сам плеер через youtube-player.js.
+    const isYT = location.hostname.endsWith('youtube.com');
+    // не больше 5 возвратов в секунду: если сайт отвечает на каждый, не устраиваем бесконечную перетяжку
+    const fights = { vol: [], rate: [] };
+    const mayFight = (k) => { const t = performance.now(); fights[k] = fights[k].filter((x) => t - x < 1000); if (fights[k].length >= 5) return false; fights[k].push(t); return true; };
+    const touch = () => {
+      ourChange = performance.now();
+      if (video.paused) return;
+      const resume = () => { if (performance.now() - ourChange < 600) video.play().catch(() => osd('Сайт остановил видео — нажмите ▶')); };
+      video.addEventListener('pause', resume, { once: true });
+      setTimeout(() => video.removeEventListener('pause', resume), 600);
+    };
+    on(video, 'volumechange', () => {
+      if (isYT || heldVol === null || video.muted) return;
+      if (Math.abs(video.volume * 100 - heldVol) > 1 && mayFight('vol')) video.volume = heldVol / 100;
+    });
+    on(video, 'ratechange', () => {
+      if (isYT || heldRate === null) return;
+      if (Math.abs(video.playbackRate - heldRate) > 0.01 && mayFight('rate')) video.playbackRate = heldRate;
+    });
     const setVolume = (v) => {
       v = Math.min(100, Math.max(0, Math.round(v)));
+      touch();
+      if (!isYT) heldVol = v;
       video.volume = v / 100;
-      video.muted = v === 0;
+      if (video.muted !== (v === 0)) video.muted = v === 0;
       tellSite({ volume: v });
       osd(`Громкость ${v}%`);
     };
     const setRate = (r) => {
       r = Math.min(4, Math.max(0.1, Math.round(r * 100) / 100));
+      touch();
+      if (!isYT) heldRate = r;
       video.playbackRate = r;
       tellSite({ rate: r });
       osd(`Скорость ${rateText(r)}`);
     };
     const stepVolume = (dir) => {
-      const now = video.muted ? 0 : shownVolume();
+      const now = video.muted ? 0 : heldVol ?? shownVolume(video);
       setVolume((Math.round(now / cfg.volStep) + dir) * cfg.volStep);
     };
     const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
