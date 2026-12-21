@@ -43,16 +43,49 @@
   // работают из изолированного мира pip.js, где pause() родная, — их это не касается.
   const media = HTMLMediaElement.prototype;
   const origPause = media.pause;
-  let told = false;
+  let told = false, ownPause = false; // ownPause — паузу просит окно через Playerjs, её не трогаем
   Object.defineProperty(media, 'pause', {
     configurable: true, writable: true,
     value: function pause() {
-      if (this.hasAttribute?.('data-mg-in-pip') && !this.ended) {
+      if (!ownPause && this.hasAttribute?.('data-mg-in-pip') && !this.ended) {
         if (!told) { told = true; console.info('Media Grabber: сайт поставил видео в окне «картинка в картинке» на паузу — пропущено'); }
         return;
       }
       return origPause.call(this);
     },
+  });
+
+  // Плееры Playerjs (filmix и многие кинотеатры): окно pip.js меняет громкость, скорость и серию их командами
+  // (player.api(...)), тогда плеер сайта знает о переменах и не возвращает своё. Экземпляры Playerjs лежат
+  // в window.pljssglobal; если его нет — ищем глобальные объекты с api() и конструктором Playerjs.
+  const pjs = () => {
+    const list = [];
+    try { for (const p of Object.values(window.pljssglobal || {})) if (typeof p?.api === 'function') list.push(p); } catch {}
+    if (!list.length && typeof window.Playerjs === 'function') {
+      for (const k of ['player', 'playerjs', 'pjs']) { try { const p = window[k]; if (typeof p?.api === 'function') list.push(p); } catch {} }
+    }
+    return list.find((p) => { try { return p.api('playing'); } catch { return false; } }) || list[0] || null;
+  };
+  const pjsState = () => {
+    const p = pjs();
+    if (!p) return { has: false };
+    const get = (c) => { try { return p.api(c); } catch { return undefined; } };
+    return { has: true, id: get('playlist_id') ?? null, len: Number(get('playlist_length')) || 0, title: String(get('title') ?? '') };
+  };
+  const share = () => { document.documentElement.dataset.mgPjs = JSON.stringify(pjsState()); };
+  document.addEventListener('mg-pjs-ask', share);
+  document.addEventListener('mg-pjs', (e) => {
+    const p = pjs();
+    if (!p) return share();
+    let s; try { s = JSON.parse(e.detail); } catch { return; }
+    try {
+      if (Number.isFinite(s.volume)) { p.api('volume', s.volume / 100); p.api(s.volume ? 'unmute' : 'mute'); }
+      if (typeof s.muted === 'boolean') p.api(s.muted ? 'mute' : 'unmute');
+      if (Number.isFinite(s.rate)) p.api('speed', s.rate);
+      if (s.go === 'next' || s.go === 'prev') p.api(s.go);
+      if (s.pause) { ownPause = true; try { p.api('pause'); } finally { ownPause = false; } }
+    } catch {}
+    share();
   });
 
   // Встроенный плеер YouTube в окне pip.js: раз в секунду просим его сообщать время и состояние.

@@ -56,7 +56,7 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 Buttons, steps, keys, quality and the player are configured on the settings page.
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
-seek, volume and speed controls; the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
+−10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on Playerjs sites such as filmix, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
 The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 0 the video's own size, 1 +25 %, 2 +50 %, 3 +75 %, 4 the largest window the browser allows (half the screen); + / − or Shift + wheel resize in steps of 10 % of the video size (keys and the wheel modifier are set in the options).
 
 **Right-click and clean copy.** Right-click the extension icon:

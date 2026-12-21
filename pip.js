@@ -51,7 +51,13 @@
     vol: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
     mute: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5m0-5-5 5"/>',
     back: '<path d="M9 14l-5-5 5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    prev: '<path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/>',
+    next: '<path d="M6 6v12l9-6z" fill="currentColor"/><path d="M18 6v12"/>',
   };
+  // −10 / +10 с: круговая стрелка с цифрой
+  const skip = (dir) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${
+    dir < 0 ? '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3v4.5h4.5"/>' : '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3v4.5h-4.5"/>'
+  }<text x="12" y="15.5" text-anchor="middle" font-size="8" font-weight="700" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">10</text></svg>`;
   const svg = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
   const CSS = `
@@ -66,6 +72,7 @@
     .grow { flex:1; }
     button { all:unset; box-sizing:border-box; height:28px; min-width:28px; padding:0 5px; display:grid; place-items:center; border-radius:6px; cursor:pointer; color:#fff; }
     button:hover { background:rgba(255,255,255,.18); }
+    button[hidden] { display:none; }
     input[type=range] { accent-color:#7c7cf0; margin:0; cursor:pointer; }
     .seek { width:100%; display:block; margin-bottom:6px; }
     .vol { width:70px; }
@@ -78,7 +85,8 @@
     .big { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:1; }
     .big svg { width:56px; height:56px; padding:14px; border-radius:50%; background:rgba(0,0,0,.5); display:none; }
     body.paused .big svg { display:block; }
-    @media (max-width: 300px) { .vol, .time { display:none; } }`;
+    @media (max-width: 300px) { .vol, .time { display:none; } }
+    @media (max-width: 380px) { [data-a=back10], [data-a=fwd10] { display:none; } }`;
 
   const HTML = `
     <div class="big">${svg(ICON.play)}</div>
@@ -86,7 +94,11 @@
     <div class="ctl">
       <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Перемотка">
       <div class="row">
+        <button data-a="prev" title="Предыдущая серия (⇧P)" hidden>${svg(ICON.prev)}</button>
+        <button data-a="back10" title="Назад на 10 с (J)">${skip(-1)}</button>
         <button data-a="play" title="Пуск / пауза (пробел)"></button>
+        <button data-a="fwd10" title="Вперёд на 10 с (L)">${skip(1)}</button>
+        <button data-a="next" title="Следующая серия (⇧N)" hidden>${svg(ICON.next)}</button>
         <span class="time"></span><span class="grow"></span>
         <button data-a="mute" title="Без звука (M). Колесо мыши над окном — громкость"></button>
         <input class="vol" type="range" min="0" max="100" aria-label="Громкость">
@@ -211,7 +223,15 @@
     const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
     // На YouTube громкость и скорость держит сам плеер: меняем их и через него (youtube-player.js),
     // иначе он вернёт свои при следующем ролике, рекламе или смене качества
-    const tellSite = (part) => document.dispatchEvent(new CustomEvent('mg-yt-sound', { detail: JSON.stringify(part) }));
+    // Плееры Playerjs (filmix и др.) — так же, их командами (pip-hook.js в мире страницы)
+    const tellSite = (part) => {
+      document.dispatchEvent(new CustomEvent('mg-yt-sound', { detail: JSON.stringify(part) }));
+      document.dispatchEvent(new CustomEvent('mg-pjs', { detail: JSON.stringify(part) }));
+    };
+    const pjsInfo = () => {
+      document.dispatchEvent(new CustomEvent('mg-pjs-ask'));
+      try { return JSON.parse(document.documentElement.dataset.mgPjs || '{}'); } catch { return {}; }
+    };
     // Другие сайты (плееры вроде Playerjs) возвращают свою громкость и скорость, а некоторые ставят видео
     // на паузу, когда громкость меняет не их интерфейс. Пока окно открыто, держим выбранное в окне
     // и снимаем такую паузу. На YouTube это делает сам плеер через youtube-player.js.
@@ -256,10 +276,38 @@
       setVolume((Math.round(now / cfg.volStep) + dir) * cfg.volStep);
     };
     const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
+    const jump = (sec) => { video.currentTime = Math.max(0, video.currentTime + sec); osd(`${sec > 0 ? '+' : '−'}${Math.abs(sec)} с`, 600); };
+
+    // Предыдущая / следующая серия: в плейлисте Playerjs и на YouTube (ролик из «Далее» или плейлиста)
+    const episodes = () => {
+      const p = pjsInfo();
+      const has = isYT || (p.has && p.len > 1);
+      $('[data-a=prev]').hidden = $('[data-a=next]').hidden = !has;
+      return p;
+    };
+    episodes();
+    const epTimer = w.setInterval(episodes, 3000);
+    cur.off.push(() => w.clearInterval(epTimer));
+    const go = (dir) => {
+      if ($('[data-a=next]').hidden) return;
+      const was = pjsInfo().id;
+      tellSite({ go: dir });
+      osd(dir === 'next' ? 'Следующая серия' : 'Предыдущая серия');
+      if (heldVol !== null || heldRate !== null) touch();
+      // Playerjs грузит серию в то же видео; показываем её название, когда оно сменится
+      let n = 0;
+      const t = w.setInterval(() => {
+        const p = pjsInfo();
+        if ((p.id && p.id !== was) || ++n > 20) { w.clearInterval(t); if (p.title && p.id !== was) osd(p.title, 2000); }
+      }, 250);
+    };
 
     on(d, 'click', (e) => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'play') toggle();
+      else if (a === 'back10') jump(-10);
+      else if (a === 'fwd10') jump(10);
+      else if (a === 'prev' || a === 'next') go(a);
       else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
       else if (a === 'speed') setRate(1);
       else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
@@ -294,8 +342,10 @@
       else if (cfg.keysSlower.includes(combo)) stepRate(-1);
       else if (cfg.keysReset.includes(combo)) setRate(1);
       else if (combo === 'Space' || combo === 'KeyK') toggle();
-      else if (combo === 'ArrowLeft' || combo === 'KeyJ') video.currentTime -= combo === 'KeyJ' ? 10 : 5;
-      else if (combo === 'ArrowRight' || combo === 'KeyL') video.currentTime += combo === 'KeyL' ? 10 : 5;
+      else if (combo === 'ArrowLeft' || combo === 'KeyJ') jump(combo === 'KeyJ' ? -10 : -5);
+      else if (combo === 'ArrowRight' || combo === 'KeyL') jump(combo === 'KeyL' ? 10 : 5);
+      else if (combo === 'Shift+KeyN') go('next');
+      else if (combo === 'Shift+KeyP') go('prev');
       else if (combo === 'ArrowUp') stepVolume(1);
       else if (combo === 'ArrowDown') stepVolume(-1);
       else if (combo === 'KeyM') video.muted = !video.muted;

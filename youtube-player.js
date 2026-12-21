@@ -126,6 +126,9 @@
       if (s.rate >= 0.25 && s.rate <= 2) p.setPlaybackRate(s.rate);
       if (!p.getVideoData?.()?.isLive) remember({ rate: s.rate });
     }
+    // кнопки окна «картинка в картинке»: следующий ролик; предыдущий — в плейлисте, иначе к началу ролика
+    if (s.go === 'next') p.nextVideo?.();
+    if (s.go === 'prev') { if ((p.getPlaylistIndex?.() ?? -1) > 0) p.previousVideo?.(); else p.seekTo?.(0, true); }
   });
 
   // Меню и ползунок самого YouTube: запоминаем, только если недавно был жест пользователя,
