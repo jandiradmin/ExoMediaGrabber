@@ -11,14 +11,14 @@ const aiKey = {
   set: (k) => (k ? localStorage.setItem('anthropicKey', k) : localStorage.removeItem('anthropicKey')),
 };
 
-const AI_SYSTEM = `Ты помогаешь понять видео, не просматривая его. Тебе дают субтитры ролика с отметками времени; составь по ним связный текст на русском языке, на каком бы языке ни было видео.
+const aiSystem = () => `Ты помогаешь понять видео, не просматривая его. Тебе дают субтитры ролика с отметками времени; составь по ним связный текст на языке: ${mgLang.LANGS[mgLang.code]}, на каком бы языке ни было видео. Заголовки тоже пиши на этом языке.
 
 Формат ответа:
-## Коротко
+## ${mgT('Коротко')}
 2–3 предложения: о чём видео и к чему оно приходит.
 ## [0:00] Заголовок раздела
 Один — три абзаца обычного текста: что в этой части говорят, показывают и доказывают, с важными именами, числами и примерами.
-## Вывод
+## ${mgT('Вывод')}
 Что из этого следует для зрителя.
 
 Разделы идут по порядку видео и делят его по темам, а не по равным отрезкам: от 3 для короткого ролика до 12 для длинного. В квадратных скобках — время начала раздела, взятое из субтитров. Заголовок короткий и называет суть, чтобы по одним заголовкам было понятно содержание. Абзацы разделяй пустой строкой. Это пересказ связным текстом, а не расшифровка реплик и не список.
@@ -27,11 +27,11 @@ const AI_SYSTEM = `Ты помогаешь понять видео, не про�
 
 function aiError(status, body) {
   const text = body?.error?.message || '';
-  if (status === 401) return 'Ключ API не подошёл. Проверьте его в настройках расширения';
-  if (/credit balance/i.test(text)) return 'На счёте Claude Console закончились средства. Пополнить: platform.claude.com → Billing';
-  if (status === 429) return 'Слишком много запросов. Подождите минуту и повторите';
-  if (status === 529 || status >= 500) return 'Сервер Claude перегружен или недоступен. Повторите позже';
-  return `Claude API: ${text || `ошибка ${status}`}`;
+  if (status === 401) return mgT('Ключ API не подошёл. Проверьте его в настройках расширения');
+  if (/credit balance/i.test(text)) return mgT('На счёте Claude Console закончились средства. Пополнить: platform.claude.com → Billing');
+  if (status === 429) return mgT('Слишком много запросов. Подождите минуту и повторите');
+  if (status === 529 || status >= 500) return mgT('Сервер Claude перегружен или недоступен. Повторите позже');
+  return `Claude API: ${text || mgT`ошибка ${status}`}`;
 }
 
 // onText(весь текст на сейчас). Возвращает { text, cost, cut }
@@ -51,10 +51,10 @@ async function aiSummary({ title, auto, transcript, model }, onText) {
       model, max_tokens: 32000, stream: true,
       thinking: { type: 'adaptive' }, output_config: { effort: 'medium' },
       ...(m.fallback && { fallbacks: 'default' }), // если фильтр отклонит запрос, ответит запасная модель
-      system: AI_SYSTEM,
+      system: aiSystem(),
       messages: [{ role: 'user', content: `Название: ${title}\nСубтитры: ${auto ? 'автоматические' : 'от автора видео'}\n\n<subtitles>\n${transcript}\n</subtitles>` }],
     }),
-  }).catch(() => { throw new Error('Нет связи с api.anthropic.com. Проверьте интернет или VPN'); });
+  }).catch(() => { throw new Error(mgT('Нет связи с api.anthropic.com. Проверьте интернет или VPN')); });
   if (!res.ok) throw new Error(aiError(res.status, await res.json().catch(() => null)));
 
   let text = '', inTok = 0, outTok = 0, stop = null, buf = '';
@@ -66,16 +66,16 @@ async function aiSummary({ title, auto, transcript, model }, onText) {
   };
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   for (;;) {
-    const { value, done } = await reader.read().catch(() => { throw new Error('Связь оборвалась, вывод неполный. Повторите'); });
+    const { value, done } = await reader.read().catch(() => { throw new Error(mgT('Связь оборвалась, вывод неполный. Повторите')); });
     if (done) break;
     buf += value;
     const lines = buf.split('\n');
     buf = lines.pop();
     for (const l of lines) if (l.startsWith('data:')) event(JSON.parse(l.slice(5)));
   }
-  if (stop === 'refusal') throw new Error('Claude отказался обрабатывать этот текст. Попробуйте другую модель в настройках');
-  if (!stop) throw new Error('Связь оборвалась, вывод неполный. Повторите');
-  if (!text.trim()) throw new Error('Claude вернул пустой ответ. Повторите');
+  if (stop === 'refusal') throw new Error(mgT('Claude отказался обрабатывать этот текст. Попробуйте другую модель в настройках'));
+  if (!stop) throw new Error(mgT('Связь оборвалась, вывод неполный. Повторите'));
+  if (!text.trim()) throw new Error(mgT('Claude вернул пустой ответ. Повторите'));
   const [pi, po] = m.price(inTok);
   return { text, cost: (inTok * pi + outTok * po) / 1e6, cut: stop === 'max_tokens' };
 }

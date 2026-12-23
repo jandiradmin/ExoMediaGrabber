@@ -54,14 +54,14 @@ function stamp(t, text = time(t)) {
 const make = (tag, props, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 const copy = async (b, text) => {
   const label = b.dataset.label ||= b.textContent;
-  try { await navigator.clipboard.writeText(text); b.textContent = 'Скопировано'; } catch { b.textContent = 'Не вышло'; }
+  try { await navigator.clipboard.writeText(text); b.textContent = mgT('Скопировано'); } catch { b.textContent = mgT('Не вышло'); }
   clearTimeout(b.timer);
   b.timer = setTimeout(() => { b.textContent = label; }, 1500);
 };
 
 // Раздел с заголовком, временем и кнопкой копирования. fold — свёрнут, раскрывается щелчком по заголовку
 function section({ t, title, body, text, fold, open }) {
-  const btn = make('button', { textContent: 'Копировать', ariaLabel: `Копировать: ${title}`, onclick: (e) => { e.preventDefault(); copy(btn, text); } });
+  const btn = make('button', { textContent: mgT('Копировать'), ariaLabel: mgT`Копировать: ${title}`, onclick: (e) => { e.preventDefault(); copy(btn, text); } });
   const bar = make(fold ? 'summary' : 'div', { className: 'bar' }, ...(t == null ? [] : [stamp(t)]), make('b', { textContent: title }), btn);
   return make(fold ? 'details' : 'div', { className: 'sec', ...(fold && { open: !!open }) }, bar, make('div', { className: 'body' }, ...body));
 }
@@ -96,7 +96,7 @@ function parseSummary(text) {
     const h = line.match(/^#+\s+(?:\[(\d{1,2}(?::\d{2}){1,2})\]\s*)?(.*)/);
     if (h) list.push({ t: h[1] ? secs(h[1]) : null, title: h[2].replace(/\*\*/g, '').trim(), lines: [] });
     else if (list.length) list.at(-1).lines.push(line);
-    else if (line.trim()) list.push({ t: null, title: 'Коротко', lines: [line] });
+    else if (line.trim()) list.push({ t: null, title: mgT('Коротко'), lines: [line] });
   }
   return list;
 }
@@ -135,8 +135,8 @@ function showText(cues, info) {
   if (!paras.length) return false;
   renderText();
   const words = paras.reduce((n, p) => n + p.text.split(' ').length, 0);
-  note($('#textNote'), [auto ? 'Автоматические субтитры, возможны ошибки' : 'Субтитры из видео', info.lang && `язык: ${info.lang}`,
-    `слов: ${words.toLocaleString('ru')}`, info.partial && 'загружена только часть, которую успел получить плеер'].filter(Boolean).join(' · '), info.partial);
+  note($('#textNote'), [auto ? mgT('Автоматические субтитры, возможны ошибки') : mgT('Субтитры из видео'), info.lang && mgT`язык: ${info.lang}`,
+    mgT`слов: ${words.toLocaleString(mgLang.code)}`, info.partial && mgT('загружена только часть, которую успел получить плеер')].filter(Boolean).join(' · '), info.partial);
   $('#copyText').hidden = $('#save').hidden = $('#openText').hidden = false;
   $('#run').disabled = false;
   return true;
@@ -162,8 +162,8 @@ function fromYtdlp() {
 
 async function run() {
   if (!aiKey.get()) {
-    note($('#sumNote'), 'Для вывода нужен ключ Claude API. Добавьте его в настройках (раздел «Текст и вывод») и нажмите «Сделать вывод». ');
-    const b = Object.assign(document.createElement('button'), { textContent: 'Открыть настройки', onclick: () => chrome.runtime.openOptionsPage() });
+    note($('#sumNote'), mgT('Для вывода нужен ключ Claude API. Добавьте его в настройках (раздел «Текст и вывод») и нажмите «Сделать вывод». '));
+    const b = Object.assign(document.createElement('button'), { textContent: mgT('Открыть настройки'), onclick: () => chrome.runtime.openOptionsPage() });
     $('#sumNote').append(b);
     return;
   }
@@ -172,18 +172,18 @@ async function run() {
   $('#run').disabled = true;
   $('#copySum').hidden = $('#openSum').hidden = true;
   $('#sum').replaceChildren();
-  note($('#sumNote'), `${AI_MODELS[model]?.name || 'Claude'} читает текст…`);
+  note($('#sumNote'), mgT`${AI_MODELS[model]?.name || 'Claude'} читает текст…`);
   try {
-    const r = await aiSummary({ title: job.title, auto, transcript: plain(), model }, (t) => { note($('#sumNote'), 'Пишет…'); renderSummary(t); });
+    const r = await aiSummary({ title: job.title, auto, transcript: plain(), model }, (t) => { note($('#sumNote'), mgT('Пишет…')); renderSummary(t); });
     showSummary(r.text);
-    const cost = `Стоимость ≈ $${r.cost < 0.01 ? r.cost.toFixed(4) : r.cost.toFixed(2)}`;
-    note($('#sumNote'), r.cut ? `Ответ обрезан по длине. ${cost}` : cost, r.cut);
+    const cost = mgT`Стоимость ≈ $${r.cost < 0.01 ? r.cost.toFixed(4) : r.cost.toFixed(2)}`;
+    note($('#sumNote'), r.cut ? mgT`Ответ обрезан по длине. ${cost}` : cost, r.cut);
     // после перезагрузки страницы показываем готовое, а не платим второй раз
     sessionStorage.setItem(`sum_${id}`, JSON.stringify({ summary, cost }));
   } catch (e) {
     note($('#sumNote'), e.message, true);
   }
-  $('#run').textContent = 'Сделать заново';
+  $('#run').textContent = mgT('Сделать заново');
   $('#run').disabled = false;
 }
 
@@ -191,13 +191,13 @@ $('#run').onclick = run;
 $('#copySum').onclick = (e) => copy(e.target, summary.replace(/\*\*|^#+\s+/gm, ''));
 for (const [b, box] of [['#openSum', '#sum'], ['#openText', '#text']]) {
   const all = () => [...$(box).querySelectorAll('details')];
-  const label = () => { $(b).textContent = all().length && all().every((d) => d.open) ? 'Свернуть всё' : 'Развернуть всё'; };
+  const label = () => { $(b).textContent = all().length && all().every((d) => d.open) ? mgT('Свернуть всё') : mgT('Развернуть всё'); };
   $(b).onclick = () => { const open = !all().every((d) => d.open); for (const d of all()) d.open = open; };
   $(box).addEventListener('toggle', label, true);
 }
 $('#copyText').onclick = (e) => copy(e.target, plain());
 $('#save').onclick = () => {
-  const md = [`# ${job.title}`, job.url, summary, '## Исходный текст', plain()].filter(Boolean).join('\n\n');
+  const md = [`# ${job.title}`, job.url, summary, `## ${mgT('Исходный текст')}`, plain()].filter(Boolean).join('\n\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
   a.download = `${job.title.replace(/[\\/:*?"<>|~\x00-\x1f]/g, '_').slice(0, 100).trim() || 'video'}.md`;
@@ -208,24 +208,24 @@ $('#save').onclick = () => {
 (async () => {
   const k = `sum_${id}`;
   job = (await chrome.storage.session.get(k))[k];
-  if (!job) { note($('#textNote'), 'Данные этой страницы уже удалены. Нажмите кнопку «Текст и вывод» на видео ещё раз', true); return; }
+  if (!job) { note($('#textNote'), mgT('Данные этой страницы уже удалены. Нажмите кнопку «Текст и вывод» на видео ещё раз'), true); return; }
   $('#title').textContent = job.title;
-  document.title = `${job.title} — текст и вывод`;
+  document.title = mgT`${job.title} — текст и вывод`;
   $('#meta').textContent = job.url;
 
   let ok = job.cues?.length && !job.partial && showText(job.cues, job);
   if (!ok) {
-    const r = MG_MAC ? await fromYtdlp() : { ok: false, error: 'В плеере субтитров нет. Поиск через yt-dlp пока работает только на Mac' };
+    const r = MG_MAC ? await fromYtdlp() : { ok: false, error: mgT('В плеере субтитров нет. Поиск через yt-dlp пока работает только на Mac') };
     ok = r.ok && showText(r.cues, r);
     if (ok) await chrome.storage.session.set({ [k]: { ...job, cues: r.cues, lang: r.lang, auto: r.auto, chapters: r.chapters, partial: false } }).catch(() => {});
     else if (job.cues?.length) ok = showText(job.cues, job);
-    if (!ok) note($('#textNote'), r.error || 'В субтитрах нет текста', true);
+    if (!ok) note($('#textNote'), r.error || mgT('В субтитрах нет текста'), true);
   }
-  if (!ok) { note($('#sumNote'), 'Без субтитров вывод сделать не из чего'); return; }
+  if (!ok) { note($('#sumNote'), mgT('Без субтитров вывод сделать не из чего')); return; }
   let saved = null; try { saved = JSON.parse(sessionStorage.getItem(k)); } catch {}
   if (saved) {
     showSummary(saved.summary);
     note($('#sumNote'), saved.cost);
-    $('#run').textContent = 'Сделать заново';
+    $('#run').textContent = mgT('Сделать заново');
   } else run();
 })();

@@ -1,0 +1,8 @@
+{
+  "description": {
+    "message": "Finds images, video, audio and files on a page, shows previews and saves the ones you pick to a folder named after the page."
+  },
+  "title": {
+    "message": "Find media on this page"
+  }
+}

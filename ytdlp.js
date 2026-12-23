@@ -5,7 +5,7 @@ const YTDLP_HOST = 'com.mediagrabber.ytdlp';
 // action: 'dub' — после скачивания озвучить по-русски через SoniTranslate (native/dub.py)
 function runYtdlp({ url, title, action, src, file }, onMsg) {
   let finished = false;
-  const done = (m) => { if (!finished) { finished = true; onMsg({ type: 'done', ...m }); } };
+  const done = (m) => { if (!finished) { finished = true; onMsg({ type: 'done', ...m, ...(m.error && { error: mgTm(m.error) }) }); } };
   let port;
   try {
     port = chrome.runtime.connectNative(YTDLP_HOST);
@@ -14,15 +14,15 @@ function runYtdlp({ url, title, action, src, file }, onMsg) {
     return;
   }
   port.onMessage.addListener((m) => {
-    if (m?.type === 'done') { done(m); port.disconnect(); } else if (!finished) onMsg(m);
+    if (m?.type === 'done') { done(m); port.disconnect(); } else if (!finished) onMsg(m.text ? { ...m, text: mgTm(m.text) } : m);
   });
   port.onDisconnect.addListener(() => {
     const err = chrome.runtime.lastError?.message || '';
     done({
       ok: false,
       error: /not found|forbidden|not allowed/i.test(err)
-        ? 'Посредник yt-dlp не установлен. В Терминале: bash <папка расширения>/native/install.sh, затем перезапустите браузер'
-        : err || 'посредник yt-dlp неожиданно закрылся',
+        ? mgT('Посредник yt-dlp не установлен. В Терминале: bash <папка расширения>/native/install.sh, затем перезапустите браузер')
+        : err || mgT('посредник yt-dlp неожиданно закрылся'),
     });
   });
   chrome.storage.local.get(['dub', 'ytdlp']).then((r) => {
@@ -36,17 +36,17 @@ function nativeCall(msg) {
     let port;
     try { port = chrome.runtime.connectNative(YTDLP_HOST); } catch (e) { resolve({ ok: false, error: e.message }); return; }
     port.onMessage.addListener((m) => { if (m?.type === 'done') { resolve(m); port.disconnect(); } });
-    port.onDisconnect.addListener(() => resolve({ ok: false, error: chrome.runtime.lastError?.message || 'посредник закрылся' }));
+    port.onDisconnect.addListener(() => resolve({ ok: false, error: chrome.runtime.lastError?.message || mgT('посредник закрылся') }));
     port.postMessage(msg);
   });
 }
 
 function ytdlpText(m, action) {
   if (m.type === 'status') return m.text;
-  if (m.type === 'progress') return `yt-dlp: ${m.percent}${m.speed ? ` · ${m.speed}` : ''}${m.eta ? ` · осталось ${m.eta}` : ''}`;
+  if (m.type === 'progress') return `yt-dlp: ${m.percent}${m.speed ? ` · ${m.speed}` : ''}${m.eta ? mgT` · осталось ${m.eta}` : ''}`;
   if (m.ok) {
     const home = /^\/Users\/[^/]+/;
-    return `Готово: ${(m.file || m.dir || '').replace(home, '~')}`;
+    return mgT`Готово: ${(m.file || m.dir || '').replace(home, '~')}`;
   }
-  return `${action === 'dub' ? 'Дубляж' : 'yt-dlp'}: ошибка — ${m.error}`;
+  return mgT`${action === 'dub' ? mgT('Дубляж') : 'yt-dlp'}: ошибка — ${m.error}`;
 }

@@ -9,7 +9,7 @@
 A browser extension for Chrome, Vivaldi, Edge and Brave. It finds the images, video, audio and documents on a page and saves the ones you pick,
 puts small download buttons on videos, and gives YouTube a denser home grid, mouse-wheel volume and speed control. Free, open source.
 
-The extension's interface is in Russian.
+The interface is available in English, Russian, Ukrainian, Japanese, Korean and Simplified Chinese. It follows the browser's language; you can pick another one at the top of the settings page.
 
 ![Buttons on a video and speed by mouse wheel](docs/youtube.jpg)
 
@@ -37,9 +37,9 @@ The extension as a whole has not been tested on Windows and Linux yet; please re
 ## Use
 
 **Files from a page.** Click the extension icon. A tab opens with everything found on the page: filter by type, size or name,
-select, and save to Downloads or to any folder (3 files at a time by default; set fewer, or a pause between files, if a site blocks bulk downloads). The **только ссылки, без превью** checkbox shows everything as a plain list of links without previews;
-the **🔗 Ссылки** chip adds all other links of the page (copy only, not downloaded).
-**▶ Плейлист** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another.
+select, and save to Downloads or to any folder (3 files at a time by default; set fewer, or a pause between files, if a site blocks bulk downloads). The **links only, no thumbnails** checkbox shows everything as a plain list of links without previews;
+the **🔗 Links** chip adds all other links of the page (copy only, not downloaded).
+**▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another.
 The tab remembers its filters: chips, search text, sizes, sorting and view.
 
 ![Results page](docs/results.jpg)
@@ -63,12 +63,12 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 0 the video's own size, 1 +25 %, 2 +50 %, 3 +75 %, 4 the largest window the browser allows (half the screen); + / − or Shift + wheel resize in steps of 10 % of the video size (keys and the wheel modifier are set in the options).
 
 **Right-click and clean copy.** Right-click the extension icon:
-- **Разрешить правую кнопку (эта вкладка)** — allow right-click on this tab: the site can no longer block the context menu, text selection,
+- **Allow right click (this tab)**: the site can no longer block the context menu, text selection,
   dragging and copying. It applies at once, without reloading.
-- **Всегда на этом сайте** — always on this site; the list of sites is on the settings page.
-- **Чистое копирование** — clean copy (on by default): the clipboard gets exactly the selected text, the site can't append "Read more at https://…".
+- **Always on this site**: the list of sites is on the settings page.
+- **Clean copying** (on by default): the clipboard gets exactly the selected text, the site can't append "Read more at https://…".
   Input fields and editors (Google Docs, Figma, code editors) are left alone.
-- **Копировать без форматирования** — copy as plain text only.
+- **Copy without formatting**: plain text only.
 
 On any site, if an image or video is covered by an invisible layer, made unclickable, or shown as a CSS background,
 right-click still offers "Save image as…" / "Copy video address" (not over text or links).
@@ -88,7 +88,7 @@ To remove it: `bash native/uninstall.sh`.
 ## Text and summary
 
 ![Text and summary page, an example](docs/summary.jpg)
-The **Текст и вывод** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in Russian: a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
+The **Text and summary** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in the interface language: a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
 (YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
 
 The text is free. The summary needs your own [Claude API key](https://platform.claude.com/settings/keys), added in the options; the page shows the approximate cost of each summary. Copy the result or save it as `.md`.
@@ -96,7 +96,7 @@ The text is free. The summary needs your own [Claude API key](https://platform.c
 ## Russian dubbing (macOS)
 Downloads an English video and voices it in Russian with a local [SoniTranslate](https://github.com/R3gm/SoniTranslate).
 Speech recognition, translation and the voice (Silero, offline) run on your Mac; the online Microsoft voices remain as an option.
-Progress shows on the extension icon (percent; the icon's right-click menu lists the jobs, a click on a finished one shows it in Finder), and a notification comes when the dub is ready. A video file from disk: right-click the extension icon → «Дубляж файла с диска…»; the result is saved next to the original. The output folder (also for yt-dlp) is set in the options, default ~/Downloads.
+Progress shows on the extension icon (percent; the icon's right-click menu lists the jobs, a click on a finished one shows it in Finder), and a notification comes when the dub is ready. A video file from disk: right-click the extension icon → “Dub a file from disk…”; the result is saved next to the original. The output folder (also for yt-dlp) is set in the options, default ~/Downloads.
 The setup takes several gigabytes; the commands are in the [Russian README](README.ru.md#дубляж-macos).
 
 ## Privacy

@@ -46,6 +46,7 @@
       <span class="q"></span>
     </div>
     <div class="t"></div>`;
+  mgTr(root);
   const q = root.querySelector('.q');
   const btn = (a) => root.querySelector(`[data-a="${a}"]`);
   const tip = root.querySelector('.t');
@@ -182,8 +183,8 @@
     }
     q.style.display = buttons.q && q.textContent ? '' : 'none';
     if (!any) { hide(); return; }
-    if (player) btn('iina').ariaLabel = `Открыть ${mode === 'page' ? 'страницу ' : ''}в ${player.name}`;
-    btn('copy').ariaLabel = mode === 'page' ? 'Копировать ссылку на страницу' : 'Копировать ссылку';
+    if (player) btn('iina').ariaLabel = mode === 'page' ? mgT`Открыть страницу в ${player.name}` : mgT`Открыть в ${player.name}`;
+    btn('copy').ariaLabel = mode === 'page' ? mgT('Копировать ссылку на страницу') : mgT('Копировать ссылку');
     clearTimeout(hideTimer);
     place(v);
   }
@@ -255,7 +256,7 @@
     if (!el) {
       el = document.createElement('div');
       el.className = 'j';
-      el.title = 'Клик — скрыть';
+      el.title = mgT('Клик — скрыть');
       el.onclick = () => { el.remove(); jobs.delete(id); };
       jobsList.append(el);
       jobs.set(id, el);
@@ -266,11 +267,11 @@
 
   function startYtdlp(v, action) {
     const id = `${Date.now()}-${++jobSeq}`;
-    jobEl(id).textContent = `${action === 'dub' ? 'Дубляж' : 'yt-dlp'}: запуск…`;
+    jobEl(id).textContent = mgT`${action === 'dub' ? mgT('Дубляж') : 'yt-dlp'}: запуск…`;
     chrome.runtime.sendMessage({ type: 'ytdlp', id, url: pageOf(v), action, src: action === 'dub' ? srcOf(v) : undefined }).catch((err) => {
       const el = jobEl(id);
       el.className = 'j err';
-      el.textContent = /context invalidated/i.test(err.message) ? 'Расширение обновлено — перезагрузите страницу' : `yt-dlp: ${err.message}`;
+      el.textContent = /context invalidated/i.test(err.message) ? mgT('Расширение обновлено — перезагрузите страницу') : `yt-dlp: ${err.message}`;
     });
   }
 
@@ -301,15 +302,15 @@
     return { cues, lang: t.language, partial };
   }
   async function openSummary(v) {
-    say('Собираю субтитры…', 5000);
+    say(mgT('Собираю субтитры…'), 5000);
     try {
       const url = pageOf(v);
       const title = (url !== location.href && v.closest('ytd-video-preview')?.querySelector('#video-title')?.textContent.trim()) || '';
       const r = await chrome.runtime.sendMessage({ type: 'summary-open', url, title, ...await trackCues(v) });
-      if (!r?.ok) throw new Error(r?.error || 'не удалось открыть страницу');
-      say('Открыто в новой вкладке');
+      if (!r?.ok) throw new Error(r?.error || mgT('не удалось открыть страницу'));
+      say(mgT('Открыто в новой вкладке'));
     } catch (err) {
-      say(/context invalidated/i.test(err.message) ? 'Расширение обновлено — перезагрузите страницу' : `Ошибка: ${err.message}`);
+      say(/context invalidated/i.test(err.message) ? mgT('Расширение обновлено — перезагрузите страницу') : mgT`Ошибка: ${err.message}`);
     }
   }
 
@@ -330,7 +331,7 @@
     try {
       const l = await linksFor(v);
       if (!l) {
-        say(isIG ? 'Ролик ещё не найден — дайте ему поиграть пару секунд' : 'У этого видео нет прямой ссылки (blob/стрим)');
+        say(isIG ? mgT('Ролик ещё не найден — дайте ему поиграть пару секунд') : mgT('У этого видео нет прямой ссылки (blob/стрим)'));
         return;
       }
       const url = l.main;
@@ -340,34 +341,34 @@
         const link = document.createElement('a');
         link.href = player.href(url);
         link.click();
-        say(`Открываю в ${player.name}…`);
+        say(mgT`Открываю в ${player.name}…`);
       } else if (a === 'copy') {
         await navigator.clipboard.writeText(url);
-        say('Ссылка скопирована');
+        say(mgT('Ссылка скопирована'));
       } else if (a === 'dl') {
         const r = await chrome.runtime.sendMessage({ type: 'download', url, name: l.name });
-        say(r?.ok ? `Скачивание: Загрузки/${r.path}` : `Ошибка: ${r?.error || 'неизвестно'}`);
+        say(r?.ok ? mgT`Скачивание: Загрузки/${r.path}` : mgT`Ошибка: ${r?.error || mgT('неизвестно')}`);
       } else if (a === 'dlv') {
         const t = l.ig.video || l.ig.prog;
         const r = await chrome.runtime.sendMessage({ type: 'download', url: t.url, name: t.name });
-        say(r?.ok ? `Скачивание${l.ig.video ? ' (без звука)' : ' (есть только файл со звуком)'}: Загрузки/${r.path}` : `Ошибка: ${r?.error || 'неизвестно'}`);
+        say(r?.ok ? l.ig.video ? mgT`Скачивание (без звука): Загрузки/${r.path}` : mgT`Скачивание (есть только файл со звуком): Загрузки/${r.path}` : mgT`Ошибка: ${r?.error || mgT('неизвестно')}`);
       } else if (a === 'dla') {
         const { video, audio, prog } = l.ig;
         let r;
         if (video && audio) {
-          say('Скачиваю и склеиваю видео со звуком…', 120000);
+          say(mgT('Скачиваю и склеиваю видео со звуком…'), 120000);
           r = await chrome.runtime.sendMessage({ type: 'download-merged', video: video.url, audio: audio.url, name: `instagram_${l.ig.asset}.mp4` });
           if (!r?.ok && prog) r = await chrome.runtime.sendMessage({ type: 'download', url: prog.url, name: prog.name });
         } else if (prog) {
           r = await chrome.runtime.sendMessage({ type: 'download', url: prog.url, name: prog.name });
         } else {
-          say('Звуковая дорожка ещё не загрузилась — дайте ролику поиграть со звуком');
+          say(mgT('Звуковая дорожка ещё не загрузилась — дайте ролику поиграть со звуком'));
           return;
         }
-        say(r?.ok ? `Готово: Загрузки/${r.path}` : `Ошибка: ${r?.error || 'неизвестно'}`);
+        say(r?.ok ? mgT`Готово: Загрузки/${r.path}` : mgT`Ошибка: ${r?.error || mgT('неизвестно')}`);
       }
     } catch (err) {
-      say(/context invalidated/i.test(err.message) ? 'Расширение обновлено — перезагрузите страницу' : `Ошибка: ${err.message}`);
+      say(/context invalidated/i.test(err.message) ? mgT('Расширение обновлено — перезагрузите страницу') : mgT`Ошибка: ${err.message}`);
     }
   }, true);
 })();

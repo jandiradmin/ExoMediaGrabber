@@ -3,18 +3,18 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const cfg = {};
 const BUTTONS = {
-  iina: 'Открыть в плеере', dl: 'Скачать (прямая ссылка)', dla: 'Instagram: скачать со звуком', dlv: 'Instagram: скачать без звука',
-  ytdlp: 'Скачать через yt-dlp', dub: 'Дубляж', sum: 'Текст и вывод (по субтитрам)', pip: 'Картинка в картинке (Alt/⌥+P)', copy: 'Копировать ссылку', q: 'Качество видео (1080p)',
+  iina: mgT('Открыть в плеере'), dl: mgT('Скачать (прямая ссылка)'), dla: mgT('Instagram: скачать со звуком'), dlv: mgT('Instagram: скачать без звука'),
+  ytdlp: mgT('Скачать через yt-dlp'), dub: mgT('Дубляж'), sum: mgT('Текст и вывод (по субтитрам)'), pip: mgT('Картинка в картинке (Alt/⌥+P)'), copy: mgT('Копировать ссылку'), q: mgT('Качество видео (1080p)'),
 };
 const MODS = MG_MAC ? { Ctrl: 'Ctrl', Alt: '⌥ Option', Shift: '⇧ Shift' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
 const MAC_ONLY = ['ytdlp', 'dub'];
-const ACTIONS = { keysFaster: 'Быстрее', keysSlower: 'Медленнее', keysReset: 'Обычная скорость', keysBigger: 'Окно больше', keysSmaller: 'Окно меньше' };
+const ACTIONS = { keysFaster: mgT('Быстрее'), keysSlower: mgT('Медленнее'), keysReset: mgT('Обычная скорость'), keysBigger: mgT('Окно больше'), keysSmaller: mgT('Окно меньше') };
 const PIP_KEYS = ['keysBigger', 'keysSmaller']; // действуют только в окне «картинка в картинке», не на YouTube
 
 let savedTimer;
 async function save(name) {
   await chrome.storage.local.set({ [name]: cfg[name] });
-  $('#saved').textContent = 'Сохранено';
+  $('#saved').textContent = mgT('Сохранено');
   clearTimeout(savedTimer);
   savedTimer = setTimeout(() => { $('#saved').textContent = ''; }, 1500);
 }
@@ -38,7 +38,7 @@ function render() {
   for (const i of $$('#mods input')) i.checked = cfg.youtube.wheelMods.includes(i.value);
   const p = mgPlayer(cfg.player.app);
   $('#playerSite').hidden = !p?.site;
-  if (p?.site) Object.assign($('#playerSite'), { href: p.site, textContent: `Скачать ${p.name}` });
+  if (p?.site) Object.assign($('#playerSite'), { href: p.site, textContent: mgT`Скачать ${p.name}` });
   renderKeys();
   renderHosts();
 }
@@ -49,7 +49,7 @@ function renderHosts() {
     const b = document.createElement('button');
     b.className = 'key';
     b.textContent = h;
-    b.ariaLabel = b.title = `Убрать ${h}`;
+    b.ariaLabel = b.title = mgT`Убрать ${h}`;
     b.onclick = () => { cfg.unlock.hosts = cfg.unlock.hosts.filter((x) => x !== h); save('unlock'); renderHosts(); };
     return b;
   }));
@@ -114,22 +114,22 @@ const hint = (text, warn) => {
 function keyLabel(combo) {
   const names = { ...(MG_MAC ? { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' } : { Meta: 'Win' }), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
     Equal: '=', Minus: '−', BracketLeft: '[', BracketRight: ']', Comma: ',', Period: '.', Slash: '/', Backslash: '\\',
-    Semicolon: ';', Quote: "'", Backquote: '`', Space: 'Пробел', NumpadAdd: 'Num +', NumpadSubtract: 'Num −' };
+    Semicolon: ';', Quote: "'", Backquote: '`', Space: mgT('Пробел'), NumpadAdd: 'Num +', NumpadSubtract: 'Num −' };
   return combo.split('+').map((p) => names[p] || p.replace(/^(Key|Digit)/, '')).join(MG_MAC ? ' ' : ' + ');
 }
 
 // Чем ещё занято сочетание: null — свободно
 function conflict(combo, action) {
   for (const a of Object.keys(ACTIONS)) {
-    if (a !== action && cfg.youtube[a].includes(combo)) return { block: true, text: `${keyLabel(combo)} уже назначено: «${ACTIONS[a]}»` };
+    if (a !== action && cfg.youtube[a].includes(combo)) return { block: true, text: mgT`${keyLabel(combo)} уже назначено: «${ACTIONS[a]}»` };
   }
-  if (MG_MAC && /^Ctrl\+Arrow/.test(combo)) return { text: `${keyLabel(combo)} в macOS обычно открывает Mission Control или переключает столы, до YouTube может не дойти` };
-  if ((MG_MAC ? /^Meta\+Key[WTQNRHML]$/ : /^(Meta\+|Ctrl\+Key[WTNRHLJPFDS]$)/).test(combo)) return { text: `${keyLabel(combo)} использует браузер или система, может не сработать` };
+  if (MG_MAC && /^Ctrl\+Arrow/.test(combo)) return { text: mgT`${keyLabel(combo)} в macOS обычно открывает Mission Control или переключает столы, до YouTube может не дойти` };
+  if ((MG_MAC ? /^Meta\+Key[WTQNRHML]$/ : /^(Meta\+|Ctrl\+Key[WTNRHLJPFDS]$)/).test(combo)) return { text: mgT`${keyLabel(combo)} использует браузер или система, может не сработать` };
   if (PIP_KEYS.includes(action)) {
-    return /^(Space|Arrow\w+|Key[KJLM]|Digit[0-3]|Numpad[0-3]|BracketLeft|BracketRight)$/.test(combo) ? { block: true, text: `${keyLabel(combo)} в окне уже занято (пуск, перемотка, громкость, скорость или размер)` } : null;
+    return /^(Space|Arrow\w+|Key[KJLM]|Digit[0-3]|Numpad[0-3]|BracketLeft|BracketRight)$/.test(combo) ? { block: true, text: mgT`${keyLabel(combo)} в окне уже занято (пуск, перемотка, громкость, скорость или размер)` } : null;
   }
   if (/^(Key[KJLMFTCIO]|Digit\d|Space|Arrow\w+|Home|End|Comma|Period|Slash|Equal|Minus|Shift\+(KeyN|KeyP|Comma|Period|Slash))$/.test(combo)) {
-    return { text: `${keyLabel(combo)} занято в самом YouTube. Пока сочетание назначено здесь, функция YouTube работать не будет` };
+    return { text: mgT`${keyLabel(combo)} занято в самом YouTube. Пока сочетание назначено здесь, функция YouTube работать не будет` };
   }
   return null;
 }
@@ -141,12 +141,12 @@ function renderKeys() {
       const b = document.createElement('button');
       b.className = 'key';
       b.textContent = keyLabel(combo);
-      b.ariaLabel = b.title = `Убрать ${keyLabel(combo)}`;
+      b.ariaLabel = b.title = mgT`Убрать ${keyLabel(combo)}`;
       b.onclick = () => { cfg.youtube[action] = cfg.youtube[action].filter((c) => c !== combo); save('youtube'); hint(''); renderKeys(); };
       return b;
     }));
     const add = document.createElement('button');
-    add.textContent = rec === action ? 'Нажмите клавиши…' : '+ добавить';
+    add.textContent = rec === action ? mgT('Нажмите клавиши…') : mgT('+ добавить');
     if (rec === action) add.className = 'rec';
     add.onclick = () => (rec === action ? stopRec() : startRec(action));
     box.append(add);
@@ -156,10 +156,10 @@ function renderKeys() {
 function startRec(action) {
   rec = action;
   hintFor = action;
-  hint('Нажмите нужное сочетание. Esc — отмена.');
+  hint(mgT('Нажмите нужное сочетание. Esc — отмена.'));
   clearTimeout(recTimer);
   recTimer = setTimeout(() => {
-    if (rec) hint('Ничего не пришло. Если вы нажимали клавиши, это сочетание перехватывает система или браузер — попробуйте другое.', true);
+    if (rec) hint(mgT('Ничего не пришло. Если вы нажимали клавиши, это сочетание перехватывает система или браузер — попробуйте другое.'), true);
   }, 5000);
   renderKeys();
 }
@@ -179,24 +179,24 @@ addEventListener('keydown', (e) => {
   if (!cfg.youtube[action].includes(combo)) cfg.youtube[action] = [...cfg.youtube[action], combo];
   save('youtube');
   renderKeys();
-  hint(c ? c.text : `${keyLabel(combo)} назначено: «${ACTIONS[action]}»`, !!c);
+  hint(c ? c.text : mgT`${keyLabel(combo)} назначено: «${ACTIONS[action]}»`, !!c);
 }, true);
-addEventListener('blur', () => { if (rec) { stopRec(); hint('Окно потеряло фокус: сочетание, скорее всего, перехватила система. Попробуйте другое.', true); } });
+addEventListener('blur', () => { if (rec) { stopRec(); hint(mgT('Окно потеряло фокус: сочетание, скорее всего, перехватила система. Попробуйте другое.'), true); } });
 
 for (const el of $$('[data-mac]')) el.hidden = !MG_MAC;
 
 // ---- ключ Claude API: сам ключ обратно в поле не показываем
 function renderKey() {
   const has = !!aiKey.get();
-  if (has) $('#aiState').textContent = `Сохранён, оканчивается на …${aiKey.get().slice(-4)}. Хранится только в этом браузере`;
-  else $('#aiState').innerHTML = 'Создать: <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> (отдельный счёт, не подписка claude.ai)';
+  if (has) $('#aiState').textContent = mgT`Сохранён, оканчивается на …${aiKey.get().slice(-4)}. Хранится только в этом браузере`;
+  else $('#aiState').innerHTML = mgT`Создать: ${'<a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>'} (отдельный счёт, не подписка claude.ai)`;
   $('#aiDel').hidden = !has;
 }
 $('#aiForm').onsubmit = (e) => {
   e.preventDefault();
   const k = $('#aiKey').value.trim();
   if (!k) return;
-  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { $('#aiState').textContent = 'Не похоже на ключ Claude: он начинается с sk-ant-'; return; }
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { $('#aiState').textContent = mgT('Не похоже на ключ Claude: он начинается с sk-ant-'); return; }
   aiKey.set(k);
   $('#aiKey').value = '';
   renderKey();
@@ -206,13 +206,24 @@ renderKey();
 
 // ---- папка для yt-dlp и дубляжа: выбор и открытие через посредника (окно выбора папки macOS)
 const nativeCall = (call) => chrome.runtime.sendMessage({ type: 'native-call', call });
-const dirHint = (r) => { $('#dirHint').textContent = r.ok || r.error === 'отменено' ? '' : `Не получилось: ${r.error}`; };
+const dirHint = (r) => { $('#dirHint').textContent = r.ok || r.error === 'отменено' ? '' : mgT`Не получилось: ${mgTm(r.error)}`; };
 $('#chooseDir').onclick = async () => {
-  const r = await nativeCall({ action: 'choose-dir' });
+  const r = await nativeCall({ action: 'choose-dir', prompt: mgT('Папка для yt-dlp и дубляжа') });
   dirHint(r);
   if (r.ok && r.dir) { cfg.ytdlp.dir = r.dir.replace(/^\/Users\/[^/]+/, '~'); save('ytdlp'); render(); }
 };
 $('#openDir').onclick = async () => dirHint(await nativeCall({ action: 'open', path: cfg.ytdlp.dir || '~/Downloads' }));
+
+// ---- язык: страницы расширения берут его из localStorage, остальные — из storage (см. i18n.js)
+$('#hosts').dataset.empty = mgT('Пока нет');
+$('#lang').append(new Option(mgT('Как в браузере'), ''), ...Object.entries(mgLang.LANGS).map(([k, name]) => new Option(name, k)));
+$('#lang').value = localStorage.getItem('mgLang') || '';
+$('#lang').onchange = async (e) => {
+  const l = e.target.value;
+  if (l) localStorage.setItem('mgLang', l); else localStorage.removeItem('mgLang');
+  await chrome.storage.local.set({ lang: l });
+  location.reload();
+};
 
 // ---- загрузка, сброс, синхронизация с панелью на YouTube
 async function load() {
@@ -222,11 +233,11 @@ async function load() {
   render();
 }
 $('#reset').onclick = async () => {
-  if (!confirm('Вернуть все настройки расширения по умолчанию?')) return;
-  await chrome.storage.local.remove(['overlay', 'playerReady', ...Object.keys(MG_DEFAULTS)]);
-  hint('');
-  load();
+  if (!confirm(mgT('Вернуть все настройки расширения по умолчанию?'))) return;
+  localStorage.removeItem('mgLang');
+  await chrome.storage.local.remove(['lang', 'overlay', 'playerReady', ...Object.keys(MG_DEFAULTS)]);
+  location.reload();
 };
 chrome.storage.onChanged.addListener(() => { if (!rec && !document.hasFocus()) load(); });
-$('#ver').textContent = `Версия ${chrome.runtime.getManifest().version}`;
+$('#ver').textContent = mgT`Версия ${chrome.runtime.getManifest().version}`;
 load();

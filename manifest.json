@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "ExoMediaGrabber",
-  "version": "1.23.0",
-  "description": "Находит картинки, видео, аудио и файлы на странице, показывает превью и сохраняет выбранное в папку с названием страницы.",
+  "version": "1.24.0",
+  "default_locale": "en",
+  "description": "__MSG_description__",
   "permissions": [
     "activeTab",
     "scripting",
@@ -29,6 +30,7 @@
       ],
       "js": [
         "settings.js",
+        "i18n.js",
         "combo.js",
         "player.js",
         "pip.js",
@@ -80,6 +82,7 @@
       "all_frames": true,
       "js": [
         "settings.js",
+        "i18n.js",
         "youtube.js",
         "yt-menu.js"
       ],
@@ -100,7 +103,7 @@
     }
   ],
   "action": {
-    "default_title": "Найти медиа на странице",
+    "default_title": "__MSG_title__",
     "default_icon": {
       "16": "icons/16.png",
       "32": "icons/32.png",

@@ -52,7 +52,7 @@
     flag('grid', cfg.grid);
     flag('noshorts', cfg.noShorts);
     flag('nogames', cfg.noGames);
-    h.setAttribute('data-mg-player', JSON.stringify(cfg)); // для youtube-player.js
+    h.setAttribute('data-mg-player', JSON.stringify({ ...cfg, text: { vol: mgT('Громкость {0}%'), rate: mgT('Скорость {0}×'), dot: mgNum(0.5)[1] } })); // для youtube-player.js
     h.style.setProperty('--mg-cols', cfg.cols);
     h.style.setProperty('--mg-minw', `${cfg.minw}px`);
   }
@@ -109,6 +109,8 @@
       <label><input type="checkbox" data-k="speed"> Управление скоростью</label>
       <button id="all">Клавиши, шаги, голос и всё остальное…</button>
     </div>`;
+  mgTr(root);
+  mgLang.onChange(() => { apply(); render(); });
   const $ = (s) => root.querySelector(s);
   const panel = $('#panel');
 
@@ -121,7 +123,7 @@
     $('#gridOpts').classList.toggle('off', !cfg.grid);
     const grid = document.querySelector(HOME);
     const n = grid?.offsetWidth ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0;
-    $('#now').textContent = n ? `Сейчас в ряд помещается: ${n}` : '';
+    $('#now').textContent = n ? mgT`Сейчас в ряд помещается: ${n}` : '';
   }
 
   root.addEventListener('input', (e) => {

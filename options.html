@@ -11,6 +11,10 @@
     <header><h1>ExoMediaGrabber</h1><span id="saved" role="status"></span></header>
 
     <section>
+      <label class="row"><span>Язык<small>Кнопок, меню и настроек. На этом же языке Claude пишет вывод по видео</small></span><select id="lang"></select></label>
+    </section>
+
+    <section>
       <h2>Кнопки на видео</h2>
       <label class="row"><span>Показывать панель при наведении на видео</span><input type="checkbox" id="overlay"></label>
       <div id="buttons" class="sub"></div>
@@ -97,6 +101,7 @@
     <footer><button id="reset">Вернуть всё по умолчанию</button><a class="coffee" href="https://buymeacoffee.com/exokey" target="_blank" rel="noopener">☕ Угостить автора кофе</a><span id="ver"></span></footer>
   </main>
   <script src="settings.js"></script>
+  <script src="i18n.js"></script>
   <script src="combo.js"></script>
   <script src="ai.js"></script>
   <script src="options.js"></script>

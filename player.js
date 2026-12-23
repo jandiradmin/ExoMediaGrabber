@@ -23,10 +23,11 @@ var mgPlayerReady = async (player, parent = document.documentElement) => {
       button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
     </style>
     <div class="back"><div class="box" role="dialog" aria-modal="true" aria-labelledby="h">
-      <h2 id="h">Нужен ${player.name}</h2>
-      <p>Кнопка ▶ открывает видео в программе ${player.name}. Если её ещё нет, скачайте с ${new URL(player.site).hostname}, установите и нажмите ▶ снова.</p>
-      <div class="acts"><button class="main" data-r="get">Скачать ${player.name}</button><button data-r="ok">Уже установлен, открыть</button><button data-r="no">Отмена</button></div>
+      <h2 id="h">${mgT`Нужен ${player.name}`}</h2>
+      <p>${mgT`Кнопка ▶ открывает видео в программе ${player.name}. Если её ещё нет, скачайте с ${new URL(player.site).hostname}, установите и нажмите ▶ снова.`}</p>
+      <div class="acts"><button class="main" data-r="get">${mgT`Скачать ${player.name}`}</button><button data-r="ok">Уже установлен, открыть</button><button data-r="no">Отмена</button></div>
     </div></div>`;
+  mgTr(root, true);
   parent.append(host);
   root.querySelector('.main').focus();
 

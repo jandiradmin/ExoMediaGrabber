@@ -45,7 +45,7 @@
     if (v > 0 && player.isMuted()) player.unMute();
     player.setVolume(v);
     remember({ volume: v });
-    show(player, `Громкость ${v}%`);
+    show(player, conf().text.vol.replace('{0}', v));
   }
 
   function setRate(player, want, silent) {
@@ -56,7 +56,7 @@
     if (Math.abs(video.playbackRate - r) > 0.001) video.playbackRate = r;
     if (silent) return;
     remember({ rate: r });
-    show(player, `Скорость ${String(r).replace('.', ',')}×`);
+    show(player, conf().text.rate.replace('{0}', String(r).replace('.', conf().text.dot)));
   }
   function changeRate(player, dir) {
     const { speedStep } = conf();

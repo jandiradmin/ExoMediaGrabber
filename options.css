@@ -26,14 +26,14 @@ output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums;
 .mods label { display: flex; align-items: center; gap: 5px; margin-left: 8px; }
 .key { padding: 4px 8px; } .key::after { content: ' ×'; color: var(--muted); }
 .rec { border-color: var(--accent); color: var(--accent); }
-.dir { display: flex; gap: 6px; align-items: center; } .dir input { width: 240px; } .dir-hint:empty { display: none; } .dir-hint { margin: 2px 0 6px; font-size: 13px; color: var(--warn); }
+.dir { display: flex; gap: 6px; align-items: center; } .dir input { width: 240px; } .dir button { white-space: nowrap; } .dir-hint:empty { display: none; } .dir-hint { margin: 2px 0 6px; font-size: 13px; color: var(--warn); }
 .key-hint { margin: 4px 0 6px; font-size: 13px; color: var(--muted); } .key-hint.warn { color: var(--warn); } .key-hint:empty { display: none; }
 #saved, #ver { color: var(--muted); font-size: 13px; }
 .coffee { font-size: 13px; color: inherit; text-decoration: none; padding: 4px 10px; border-radius: 999px; background: #ffdd00; color: #000; }
 .coffee:hover, .coffee:focus-visible { filter: brightness(.95); text-decoration: underline; }
 footer { display: flex; justify-content: space-between; align-items: center; }
 .hosts { display: flex; flex-wrap: wrap; gap: 6px; }
-.hosts:empty::before { content: 'Пока нет'; color: var(--muted); }
+.hosts:empty::before { content: attr(data-empty); color: var(--muted); }
 #addHost { justify-content: flex-start; gap: 8px; }
 #host { flex: 1; max-width: 280px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }
 .about { margin: 0 0 6px; color: var(--muted); font-size: 13px; }

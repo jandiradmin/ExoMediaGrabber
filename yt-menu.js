@@ -91,7 +91,7 @@
     return run(async () => {
       const list = await openMenu(lockup);
       const hit = list?.find((e) => label(e) === item.text);
-      if (!hit) { await closeMenu(); btn.classList.add('mg-miss'); btn.title = `${item.text}: у этого ролика такого пункта нет`; return; }
+      if (!hit) { await closeMenu(); btn.classList.add('mg-miss'); btn.title = mgT`${item.text}: у этого ролика такого пункта нет`; return; }
       (hit.querySelector('[role=menuitem], button, a') || hit).click();
       await sleep(250); // окна «Сохранить в плейлист», «Поделиться», «Пожаловаться» должны остаться видны
       document.documentElement.removeAttribute('data-mg-quiet');

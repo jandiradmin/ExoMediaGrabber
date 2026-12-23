@@ -233,6 +233,12 @@ def base_dir(msg):
     return os.path.expanduser('~/Downloads')
 
 
+def prompt(msg, default):
+    """Заголовок окна выбора на языке расширения — строкой AppleScript."""
+    text = str(msg.get('prompt') or default).replace('\\', '\\\\').replace('"', '\\"')
+    return f'"{text}"'
+
+
 def service(msg):
     """Короткие поручения расширения: показать файл в Finder, открыть, выбрать папку."""
     action = msg.get('action')
@@ -247,14 +253,14 @@ def service(msg):
         send({'type': 'done', 'ok': True})
     elif action == 'choose-files':
         script = ['tell application "System Events" to activate',
-                  'set fs to choose file with prompt "Видео для дубляжа" of type {"public.movie", "public.audio"} with multiple selections allowed',
+                  f'set fs to choose file with prompt {prompt(msg, "Видео для дубляжа")} of type {{"public.movie", "public.audio"}} with multiple selections allowed',
                   'set out to ""', 'repeat with f in fs', 'set out to out & POSIX path of f & linefeed', 'end repeat', 'return out']
         r = subprocess.run(['osascript'] + [x for line in script for x in ('-e', line)], capture_output=True, text=True)
         files = [f for f in r.stdout.splitlines() if f.strip()]
         send({'type': 'done', 'ok': bool(files), 'files': files, 'error': '' if files else 'отменено'})
     elif action == 'choose-dir':
         r = subprocess.run(['osascript', '-e', 'tell application "System Events" to activate',
-                            '-e', 'POSIX path of (choose folder with prompt "Папка для yt-dlp и дубляжа")'],
+                            '-e', f'POSIX path of (choose folder with prompt {prompt(msg, "Папка для yt-dlp и дубляжа")})'],
                            capture_output=True, text=True)
         path = r.stdout.strip().rstrip('/')
         send({'type': 'done', 'ok': bool(path), 'dir': path, 'error': '' if path else 'отменено'})

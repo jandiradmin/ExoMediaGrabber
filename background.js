@@ -1,5 +1,5 @@
 'use strict';
-importScripts('settings.js', 'ytdlp.js');
+importScripts('settings.js', 'i18n.js', 'ytdlp.js');
 
 // Клик по иконке: открываем страницу результатов рядом с текущей вкладкой.
 chrome.action.onClicked.addListener((tab) => {
@@ -32,6 +32,22 @@ async function unlockTabState(tab) {
   return t && t.host === siteKey(tab.url) ? t.on : null;
 }
 
+// Меню значка. Пересобираем и при смене языка
+async function buildMenus() {
+  await mgLang.ready;
+  chrome.contextMenus.removeAll(() => {
+    const add = (id, title) => chrome.contextMenus.create({ id, title, type: 'checkbox', contexts: ['action'] });
+    add(MENU.tab, mgT('Разрешить правую кнопку (эта вкладка)'));
+    add(MENU.site, mgT('Всегда на этом сайте'));
+    add(MENU.clean, mgT('Чистое копирование'));
+    add(MENU.plain, mgT('Копировать без форматирования'));
+    if (MG_MAC) chrome.contextMenus.create({ id: 'mg-dub-file', title: mgT('Дубляж файла с диска…'), contexts: ['action'] });
+    refreshMenu();
+    jobsReady.then(resetJobMenu);
+  });
+}
+chrome.storage.onChanged.addListener(({ i18n: c }) => { if (c?.oldValue && c.oldValue.lang !== c.newValue?.lang) buildMenus(); });
+
 chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
   // С 1.18.0 голос дубляжа по умолчанию — офлайн Silero; сохранённый голос Microsoft меняем на соответствующий
   if (reason === 'update' && previousVersion && previousVersion.localeCompare('1.18.0', undefined, { numeric: true }) < 0) {
@@ -43,16 +59,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
     const { unlock } = await chrome.storage.local.get('unlock');
     if (unlock?.cleanCopy === false) await chrome.storage.local.set({ unlock: { ...unlock, cleanCopy: true } });
   }
-  chrome.contextMenus.removeAll(() => {
-    const add = (id, title) => chrome.contextMenus.create({ id, title, type: 'checkbox', contexts: ['action'] });
-    add(MENU.tab, 'Разрешить правую кнопку (эта вкладка)');
-    add(MENU.site, 'Всегда на этом сайте');
-    add(MENU.clean, 'Чистое копирование');
-    add(MENU.plain, 'Копировать без форматирования');
-    if (MG_MAC) chrome.contextMenus.create({ id: 'mg-dub-file', title: 'Дубляж файла с диска…', contexts: ['action'] });
-    refreshMenu();
-    jobsReady.then(resetJobMenu);
-  });
+  buildMenus();
 });
 
 const activeTab = async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
@@ -167,15 +174,15 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 const JOBS_MENU = 'mg-jobs';
 const DUB_LOG = '~/Library/Logs/mediagrabber-dub.log';
 const jobs = new Map(); // id → { id, title, action, text, pct, state: run|ok|err, file, dir, error, t0, t1 }
-const jobsReady = chrome.storage.session.get('jobs').then((r) => {
-  for (const j of r.jobs || []) jobs.set(j.id, j.state === 'run' ? { ...j, state: 'err', error: 'прервано: браузер перезапустил расширение', text: 'прервано' } : j);
+const jobsReady = mgLang.ready.then(() => chrome.storage.session.get('jobs')).then((r) => {
+  for (const j of r.jobs || []) jobs.set(j.id, j.state === 'run' ? { ...j, state: 'err', error: mgT('прервано: браузер перезапустил расширение'), text: mgT('прервано') } : j);
   renderJobs();
 }).catch(() => {});
 
 function startJob({ id, url, title, action, src, file }, onUpdate) {
   id ||= `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const dubbing = action === 'dub' || action === 'dub-file';
-  const job = { id, title: title || url || file, action: dubbing ? 'dub' : action, text: 'запуск…', pct: dubbing ? (file ? 10 : 0) : null, state: 'run', t0: Date.now() };
+  const job = { id, title: title || url || file, action: dubbing ? 'dub' : action, text: mgT('запуск…'), pct: dubbing ? (file ? 10 : 0) : null, state: 'run', t0: Date.now() };
   jobs.set(id, job);
   renderJobs();
   runYtdlp({ url, title, action, src, file }, (m) => {
@@ -198,7 +205,7 @@ function startJob({ id, url, title, action, src, file }, onUpdate) {
   return id;
 }
 
-const jobName = (j) => (j.action === 'dub' ? 'Дубляж' : 'yt-dlp');
+const jobName = (j) => (j.action === 'dub' ? mgT('Дубляж') : 'yt-dlp');
 const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 function jobLine(j) {
   const head = j.state === 'run' ? `⏳ ${jobName(j)}${j.pct != null ? ` ${Math.floor(j.pct)}%` : ''}` : `${j.state === 'ok' ? '✓' : '✗'} ${jobName(j)}`;
@@ -231,11 +238,11 @@ function drawJobs() {
   chrome.action.setBadgeText({ text: badge }).catch(() => {});
   chrome.action.setBadgeBackgroundColor({ color }).catch(() => {});
   const tip = running.map((j) => (running.length > 1 ? `${short(j.title, 30)}: ${j.text}` : j.text)).join('\n');
-  chrome.action.setTitle({ title: `Найти медиа на странице${tip ? `\n\n${tip}` : ''}` }).catch(() => {});
+  chrome.action.setTitle({ title: mgT`Найти медиа на странице${tip ? `\n\n${tip}` : ''}` }).catch(() => {});
 
   // меню значка: «Задачи» с пунктами; клик по готовой — показать в Finder, по идущему дубляжу — открыть лог
   const want = new Map(list.map((j) => [`mg-job-${j.id}`, jobLine(j)]));
-  if (list.some((j) => j.state !== 'run')) want.set('mg-jobs-clear', 'Убрать завершённые');
+  if (list.some((j) => j.state !== 'run')) want.set('mg-jobs-clear', mgT('Убрать завершённые'));
   const make = (id, title, parentId) => {
     if (menuIds.has(id)) chrome.contextMenus.update(id, { title }, () => void chrome.runtime.lastError);
     else { chrome.contextMenus.create({ id, title, contexts: ['action'], ...(parentId && { parentId }) }, () => void chrome.runtime.lastError); menuIds.add(id); }
@@ -247,16 +254,16 @@ function drawJobs() {
     if (menuIds.has(JOBS_MENU)) { chrome.contextMenus.remove(JOBS_MENU, () => void chrome.runtime.lastError); menuIds.delete(JOBS_MENU); }
     return;
   }
-  make(JOBS_MENU, running.length ? `Задачи: идёт ${running.length}` : 'Задачи yt-dlp и дубляжа');
+  make(JOBS_MENU, running.length ? mgT`Задачи: идёт ${running.length}` : mgT('Задачи yt-dlp и дубляжа'));
   for (const [id, title] of want) make(id, title, JOBS_MENU);
 }
 function resetJobMenu() { menuIds = new Set(); renderJobs(true); } // после contextMenus.removeAll
 
 // «Дубляж файла с диска…»: выбор файлов в окне macOS, каждый — отдельная задача (дубляжи идут по очереди)
 async function dubFiles() {
-  const r = await nativeCall({ action: 'choose-files' });
+  const r = await nativeCall({ action: 'choose-files', prompt: mgT('Видео для дубляжа') });
   if (!r.ok) {
-    if (r.error !== 'отменено') chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/128.png', title: 'Дубляж файла', message: r.error || 'не получилось' });
+    if (r.error !== 'отменено') chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/128.png', title: mgT('Дубляж файла'), message: mgTm(r.error) || mgT('не получилось') });
     return;
   }
   for (const file of r.files) startJob({ title: file.split('/').pop(), action: 'dub-file', file });
@@ -282,9 +289,9 @@ function notifyJob(j) {
   const path = (j.file || j.dir || '').replace(/^\/Users\/[^/]+/, '~');
   chrome.notifications?.create(`mg-job-${j.id}`, {
     type: 'basic', iconUrl: 'icons/128.png',
-    title: ok ? (j.action === 'dub' ? 'Дубляж готов' : 'yt-dlp: скачано') : `${jobName(j)}: ошибка`,
+    title: ok ? (j.action === 'dub' ? mgT('Дубляж готов') : mgT('yt-dlp: скачано')) : mgT`${jobName(j)}: ошибка`,
     message: ok ? `${j.title}\n${path}` : `${j.title}\n${j.error || ''}`.slice(0, 300),
-    buttons: ok && path ? [{ title: 'Показать в Finder' }] : [],
+    buttons: ok && path ? [{ title: mgT('Показать в Finder') }] : [],
     requireInteraction: ok && j.action === 'dub',
   }, () => void chrome.runtime.lastError);
 }
@@ -320,7 +327,7 @@ async function ensureOffscreen() {
   const have = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
   if (have.length) return;
   try {
-    await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['BLOBS'], justification: 'Склейка видео и звука в один файл' });
+    await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['BLOBS'], justification: mgT('Склейка видео и звука в один файл') });
   } catch (e) {
     if (!/single offscreen/i.test(e.message)) throw e; // уже создаётся параллельным запросом
   }
@@ -337,7 +344,7 @@ chrome.downloads.onChanged.addListener((d) => {
 async function downloadMerged(tab, msg) {
   await ensureOffscreen();
   const r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'mux', video: msg.video, audio: msg.audio });
-  if (!r?.ok) throw new Error(`склейка не удалась: ${r?.error || 'нет ответа'}`);
+  if (!r?.ok) throw new Error(mgT`склейка не удалась: ${mgTm(r?.error) || mgT('нет ответа')}`);
   const path = downloadPath(tab, '', msg.name);
   const id = await chrome.downloads.download({ url: r.url, filename: path, conflictAction: 'uniquify', saveAs: false });
   pendingBlobs.set(id, r.url);
@@ -472,7 +479,7 @@ async function igStore(tabId, info, size = 0) {
   net[cur.url] = {
     url: cur.url, kind: info.role === 'audio' ? 'audio' : 'video', mime: info.role === 'audio' ? 'audio/mp4' : 'video/mp4',
     size: cur.size || 0, h: cur.height || 0, source: 'network', fname: IG_NAMES[info.role](info.asset),
-    alt: info.role === 'video' ? 'Instagram: только видео, без звука' : info.role === 'audio' ? 'Instagram: только звук' : 'Instagram: видео со звуком',
+    alt: info.role === 'video' ? mgT('Instagram: только видео, без звука') : info.role === 'audio' ? mgT('Instagram: только звук') : mgT('Instagram: видео со звуком'),
   };
   await chrome.storage.session.set({ [nk]: net });
 }

@@ -43,7 +43,7 @@
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, '0');
     return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
   };
-  const rateText = (r) => `${String(Math.round(r * 100) / 100).replace('.', ',')}×`;
+  const rateText = (r) => `${mgNum(Math.round(r * 100) / 100)}×`;
 
   const ICON = {
     play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
@@ -182,6 +182,7 @@
     style.textContent = CSS;
     d.head.append(style);
     d.body.innerHTML = HTML;
+    mgTr(d.body, true);
     const wasPlaying = !video.paused;
     cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
     // pip-hook.js: пока видео здесь, плеер сайта не может поставить его на паузу (Playerjs на filmix и др.
@@ -213,7 +214,7 @@
       const live = !Number.isFinite(video.duration);
       $('.seek').hidden = live;
       if (!live && !seeking) $('.seek').value = video.duration ? Math.round((video.currentTime / video.duration) * 1000) : 0;
-      $('.time').textContent = live ? 'эфир' : `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
+      $('.time').textContent = live ? mgT('эфир') : `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
     };
     let seeking = false;
     for (const t of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange', 'durationchange', 'loadedmetadata']) on(video, t, render);
@@ -242,7 +243,7 @@
     const touch = () => {
       ourChange = performance.now();
       if (video.paused) return;
-      const resume = () => { if (performance.now() - ourChange < 600) video.play().catch(() => osd('Сайт остановил видео — нажмите ▶')); };
+      const resume = () => { if (performance.now() - ourChange < 600) video.play().catch(() => osd(mgT('Сайт остановил видео — нажмите ▶'))); };
       video.addEventListener('pause', resume, { once: true });
       setTimeout(() => video.removeEventListener('pause', resume), 600);
     };
@@ -261,7 +262,7 @@
       video.volume = v / 100;
       if (video.muted !== (v === 0)) video.muted = v === 0;
       tellSite({ volume: v });
-      osd(`Громкость ${v}%`);
+      osd(mgT`Громкость ${v}%`);
     };
     const setRate = (r) => {
       r = Math.min(4, Math.max(0.1, Math.round(r * 100) / 100));
@@ -269,14 +270,14 @@
       if (!isYT) heldRate = r;
       video.playbackRate = r;
       tellSite({ rate: r });
-      osd(`Скорость ${rateText(r)}`);
+      osd(mgT`Скорость ${rateText(r)}`);
     };
     const stepVolume = (dir) => {
       const now = video.muted ? 0 : heldVol ?? shownVolume(video);
       setVolume((Math.round(now / cfg.volStep) + dir) * cfg.volStep);
     };
     const stepRate = (dir) => setRate((Math.round(video.playbackRate / cfg.speedStep) + dir) * cfg.speedStep);
-    const jump = (sec) => { video.currentTime = Math.max(0, video.currentTime + sec); osd(`${sec > 0 ? '+' : '−'}${Math.abs(sec)} с`, 600); };
+    const jump = (sec) => { video.currentTime = Math.max(0, video.currentTime + sec); osd(mgT`${sec > 0 ? '+' : '−'}${Math.abs(sec)} с`, 600); };
 
     // Предыдущая / следующая серия: в плейлисте Playerjs и на YouTube (ролик из «Далее» или плейлиста)
     const episodes = () => {
@@ -292,7 +293,7 @@
       if ($('[data-a=next]').hidden) return;
       const was = pjsInfo().id;
       tellSite({ go: dir });
-      osd(dir === 'next' ? 'Следующая серия' : 'Предыдущая серия');
+      osd(dir === 'next' ? mgT('Следующая серия') : mgT('Предыдущая серия'));
       if (heldVol !== null || heldRate !== null) touch();
       // Playerjs грузит серию в то же видео; показываем её название, когда оно сменится
       let n = 0;
@@ -386,9 +387,9 @@
       return width;
     }
     const pct = (width) => `${Math.round((width / natural()) * 100)} %`;
-    const said = (asked, width) => osd(width < asked - 2 ? `Размер ${pct(width)} — больше браузер не даёт (половина экрана)` : `Размер ${pct(width)}`);
+    const said = (asked, width) => osd(width < asked - 2 ? mgT`Размер ${pct(width)} — больше браузер не даёт (половина экрана)` : mgT`Размер ${pct(width)}`);
     function scale(n) {
-      if (n === 4) { fit(Infinity); osd('Самое большое окно (половина экрана)'); return; }
+      if (n === 4) { fit(Infinity); osd(mgT('Самое большое окно (половина экрана)')); return; }
       const asked = natural() * [1, 1.25, 1.5, 1.75][n];
       said(asked, fit(asked));
     }
@@ -414,7 +415,7 @@
     care(w, cur.off);
     // скрипт «осиротел» после обновления расширения: место и размер не запомнятся, пока страницу не перезагрузят
     let alive = false; try { alive = !!chrome.runtime?.id; } catch {}
-    if (!alive) osd('Расширение обновлено — перезагрузите страницу, чтобы окно запоминало место и размер', 6000);
+    if (!alive) osd(mgT('Расширение обновлено — перезагрузите страницу, чтобы окно запоминало место и размер'), 6000);
     // окно закрывается не сразу: к тому времени может быть открыто новое — его видео не трогаем
     const mine = cur;
     w.addEventListener('pagehide', () => { if (cur === mine) restore(); }, { once: true });
@@ -469,8 +470,8 @@
     }
     if (!video) {
       return { ok: false, error: document.querySelector('iframe')
-        ? 'видео во встроенном плеере: щёлкните по нему и нажмите ⌥P ещё раз или кнопку ⧉ над видео'
-        : 'на странице нет видео' };
+        ? mgT('видео во встроенном плеере: щёлкните по нему и нажмите ⌥P ещё раз или кнопку ⧉ над видео')
+        : mgT('на странице нет видео') };
     }
     if (win) { // повторное нажатие закрывает окно
       const same = cur?.video === video && !fcur;
@@ -490,7 +491,7 @@
       return { ok: true };
     } catch (e) {
       closeWin(); // окно могло успеть открыться — пустым его не оставляем
-      return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
+      return { ok: false, error: /activation|gesture/i.test(e.message) ? mgT('Нажмите кнопку ещё раз') : e.message };
     }
   }
 
@@ -553,6 +554,7 @@
       button:hover { background:rgba(60,60,60,.85); }`;
     d.head.append(style);
     d.body.innerHTML = `<div class="top"><button title="Вернуть видео на страницу">${svg(ICON.back)}</button></div>`;
+    mgTr(d.body, true);
     const mark = 1000 + Math.floor(Math.random() * 1e6);
     fcur = { frame, parent: frame.parentNode, next: frame.nextSibling, t: st.t, playing: st.playing, mark, off: [] };
     // у окна нет адреса — без Referer YouTube покажет «Error 153»; background.js подставит адрес страницы
@@ -607,7 +609,7 @@
     else if (win) closeWin();
     try { await openFrame(frame, st); return { ok: true }; } catch (e) {
       closeWin();
-      return { ok: false, error: /activation|gesture/i.test(e.message) ? 'Нажмите кнопку ещё раз' : e.message };
+      return { ok: false, error: /activation|gesture/i.test(e.message) ? mgT('Нажмите кнопку ещё раз') : e.message };
     }
   }
 
@@ -694,7 +696,7 @@
   // Alt/⌥ + P на странице: клавишу ловит pip-hook.js с document_start, раньше плеера сайта
   addEventListener('mg-pip-key', async () => {
     const r = await open();
-    if (!r.ok) note(`Картинка в картинке: ${r.error}`);
+    if (!r.ok) note(mgT`Картинка в картинке: ${r.error}`);
   });
 
   // Короткое сообщение на странице (для Alt/⌥+P, где нет панели над видео)

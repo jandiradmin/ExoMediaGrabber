@@ -1,12 +1,14 @@
 'use strict';
 
+document.documentElement.style.setProperty('--no-preview', JSON.stringify(mgT('нет превью'))); // подпись из grabber.css
+
 const TYPES = [
-  { id: 'image', label: 'Изображения', icon: '🖼' },
-  { id: 'video', label: 'Видео', icon: '🎬' },
-  { id: 'audio', label: 'Аудио', icon: '🎵' },
-  { id: 'doc', label: 'Документы', icon: '📄' },
-  { id: 'stream', label: 'Стримы', icon: '📡' },
-  { id: 'link', label: 'Ссылки', icon: '🔗' }, // все остальные ссылки страницы
+  { id: 'image', label: mgT('Изображения'), icon: '🖼' },
+  { id: 'video', label: mgT('Видео'), icon: '🎬' },
+  { id: 'audio', label: mgT('Аудио'), icon: '🎵' },
+  { id: 'doc', label: mgT('Документы'), icon: '📄' },
+  { id: 'stream', label: mgT('Стримы'), icon: '📡' },
+  { id: 'link', label: mgT('Ссылки'), icon: '🔗' }, // все остальные ссылки страницы
 ];
 const TYPE_ORDER = Object.fromEntries(TYPES.map((t, i) => [t.id, i]));
 const SUBDIR = { image: 'images', video: 'video', audio: 'audio', doc: 'documents', stream: 'streams', link: 'links' };
@@ -97,7 +99,7 @@ function uniquePath(dir, name, used) {
 
 const fmtBytes = (n) => {
   if (!n) return '';
-  const u = ['Б', 'КБ', 'МБ', 'ГБ'];
+  const u = [mgT('Б'), mgT('КБ'), mgT('МБ'), mgT('ГБ')];
   let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
   return `${n < 10 && i ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
@@ -121,10 +123,10 @@ function setStatus(msg, isError = false) {
 // ---------------------------------------------------------------- сканирование
 
 async function scan() {
-  setStatus('Сканирование страницы…');
+  setStatus(mgT('Сканирование страницы…'));
   let tab;
   try { tab = await chrome.tabs.get(tabId); } catch {
-    setStatus('Исходная вкладка закрыта.', true);
+    setStatus(mgT('Исходная вкладка закрыта.'), true);
     return;
   }
   state.pageUrl = tab.url || '';
@@ -135,7 +137,7 @@ async function scan() {
   try {
     results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['collector.js'] });
   } catch (e) {
-    setStatus(`Не удалось прочитать страницу: ${e.message}\n(служебные страницы chrome:// и Chrome Web Store недоступны для расширений)`, true);
+    setStatus(mgT`Не удалось прочитать страницу: ${e.message}\n(служебные страницы chrome:// и Chrome Web Store недоступны для расширений)`, true);
     renderHeader();
     return;
   }
@@ -166,19 +168,19 @@ async function scan() {
   for (const u of [...state.selected]) if (!urls.has(u)) state.selected.delete(u);
 
   $('#hint').textContent = blobCount
-    ? `Найдено ${blobCount} blob-видео (потоковое воспроизведение) — их нельзя скачать напрямую; смотрите вкладку «Стримы».`
+    ? mgT`Найдено ${blobCount} blob-видео (потоковое воспроизведение) — их нельзя скачать напрямую; смотрите вкладку «Стримы».`
     : '';
 
   renderHeader();
   buildGrid();
-  setStatus(state.items.length ? '' : 'На странице ничего не найдено. Прокрутите страницу (чтобы догрузился контент) и нажмите «Пересканировать».');
+  setStatus(state.items.length ? '' : mgT('На странице ничего не найдено. Прокрутите страницу (чтобы догрузился контент) и нажмите «Пересканировать».'));
 }
 
 function renderHeader() {
-  $('#pageTitle').textContent = state.pageTitle || state.pageUrl || 'Без названия';
+  $('#pageTitle').textContent = state.pageTitle || state.pageUrl || mgT('Без названия');
   $('#pageUrl').textContent = state.pageUrl;
   $('#pageUrl').href = state.pageUrl;
-  document.title = `Медиа: ${state.pageTitle || state.pageUrl}`;
+  document.title = mgT`Медиа: ${state.pageTitle || state.pageUrl}`;
   if (!state.folderEdited) {
     let host = '';
     try { host = new URL(state.pageUrl).hostname; } catch { /* noop */ }
@@ -197,7 +199,7 @@ function renderChips() {
     const b = document.createElement('button');
     b.className = 'chip' + (state.types.has(t.id) ? ' on' : '') + (counts[t.id] ? '' : ' empty');
     b.innerHTML = `<span>${t.icon}</span><span>${t.label}</span><b>${counts[t.id] || 0}</b>`;
-    b.title = 'Клик — показать/скрыть. Alt+клик — показать только этот тип.';
+    b.title = mgT('Клик — показать/скрыть. Alt+клик — показать только этот тип.');
     b.onclick = (e) => {
       if (e.altKey) state.types = new Set([t.id]);
       else if (state.types.has(t.id)) state.types.delete(t.id);
@@ -263,9 +265,9 @@ function makeCard(it) {
   info.className = 'info';
   const playable = ['video', 'audio', 'stream'].includes(it.kind) && /^https?:/.test(it.url);
   info.innerHTML = `<div class="name"></div><div class="meta"><span class="m"></span><span class="btns">
-    ${playable && player ? `<button data-act="iina" title="Открыть в ${player.name}">▶</button>` : ''}
-    <button data-act="open" title="Открыть в новой вкладке">↗</button>
-    <button data-act="copy" title="Копировать ссылку">⧉</button></span></div>`;
+    ${playable && player ? `<button data-act="iina" title="${mgT`Открыть в ${player.name}`}">▶</button>` : ''}
+    <button data-act="open" title="${mgT('Открыть в новой вкладке')}">↗</button>
+    <button data-act="copy" title="${mgT('Копировать ссылку')}">⧉</button></span></div>`;
   const urlLine = document.createElement('div');
   urlLine.className = 'url';
   urlLine.textContent = it.url.startsWith('data:') ? it.name : it.url;
@@ -285,7 +287,7 @@ function updateMeta(it) {
   if (!card) return;
   const parts = [];
   card.classList.toggle('playing', !!it.inPlayer);
-  if (it.inPlayer) parts.push('▶ в плеере');
+  if (it.inPlayer) parts.push(mgT('▶ в плеере'));
   if (it.w && it.h) parts.push(`${it.w}×${it.h}`);
   if (it.size) parts.push(fmtBytes(it.size));
   if (!parts.length) parts.push(it.kind === 'link' && it.alt ? it.alt : TYPES.find((t) => t.id === it.kind)?.label || '');
@@ -346,7 +348,7 @@ function applyFilter() {
     cards.get(it.url).hidden = !ok;
     if (ok) state.visible.push(it);
   }
-  if (state.items.length && !state.visible.length) setStatus('Ничего не подходит под фильтры.');
+  if (state.items.length && !state.visible.length) setStatus(mgT('Ничего не подходит под фильтры.'));
   else if (state.items.length) setStatus('');
   updateSelectionUI();
 }
@@ -359,20 +361,20 @@ function visibleSelected() {
 const downloadable = () => visibleSelected().filter((it) => it.kind !== 'link');
 // Что можно сложить в плейлист: видео, аудио и стримы по http(s)
 const playable = (it) => ['video', 'audio', 'stream'].includes(it.kind) && /^https?:/.test(it.url);
-function onlyLinksToast() { toast('Ссылки на страницы не скачиваются, их можно скопировать: «Копировать ссылки»'); }
+function onlyLinksToast() { toast(mgT('Ссылки на страницы не скачиваются, их можно скопировать: «Копировать ссылки»')); }
 
 function updateSelectionUI() {
   for (const [url, card] of cards) card.classList.toggle('sel', state.selected.has(url));
   const n = visibleSelected().length;
   const hidden = state.selected.size - n;
-  $('#count').textContent = `Выбрано: ${n} из ${state.visible.length}` + (hidden > 0 ? ` (+${hidden} скрыто)` : '');
+  $('#count').textContent = mgT`Выбрано: ${n} из ${state.visible.length}` + (hidden > 0 ? mgT` (+${hidden} скрыто)` : '');
   const disabled = !downloadable().length || state.busy;
   $('#download').disabled = disabled;
   $('#saveDir').disabled = disabled;
   $('#copyLinks').disabled = !n;
   const p = visibleSelected().filter(playable).length;
   $('#playlist').disabled = !p || state.busy;
-  $('#playlist').textContent = p > 1 ? `▶ Плейлист (${p})` : '▶ Плейлист';
+  $('#playlist').textContent = p > 1 ? mgT`▶ Плейлист (${p})` : mgT('▶ Плейлист');
 }
 
 let player = mgPlayer();
@@ -382,7 +384,7 @@ async function openInPlayer(url) {
   const a = document.createElement('a');
   a.href = player.href(url);
   a.click();
-  toast(`Открываю в ${player.name}… Если ничего не произошло, проверьте, установлен ли ${player.name}.`);
+  toast(mgT`Открываю в ${player.name}… Если ничего не произошло, проверьте, установлен ли ${player.name}.`);
 }
 
 // ---------------------------------------------------------------- выбор
@@ -394,7 +396,7 @@ $('#grid').addEventListener('click', async (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'open') { chrome.tabs.create({ url, active: false }); return; }
   if (act === 'iina') { openInPlayer(url); return; }
-  if (act === 'copy') { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); return; }
+  if (act === 'copy') { await navigator.clipboard.writeText(url); toast(mgT('Ссылка скопирована')); return; }
 
   if (e.shiftKey && state.anchor) {
     const urls = state.visible.map((i) => i.url);
@@ -424,7 +426,7 @@ $('#selType').onchange = (e) => {
   let n = 0;
   for (const i of state.visible) if (i.kind === type) { state.selected.add(i.url); n++; }
   updateSelectionUI();
-  toast(`Выбрано: ${n}`);
+  toast(mgT`Выбрано: ${n}`);
 };
 
 document.addEventListener('keydown', (e) => {
@@ -491,7 +493,7 @@ function progress(done, total, label = '') {
 
 function setBusy(b) {
   state.busy = b; updateSelectionUI(); $('#rescan').disabled = b;
-  Object.assign($('#stop'), { hidden: !b, disabled: false, textContent: 'Остановить' });
+  Object.assign($('#stop'), { hidden: !b, disabled: false, textContent: mgT('Остановить') });
 }
 
 function folderName() {
@@ -506,7 +508,7 @@ let dl = mgMerge('downloads');
 chrome.storage.local.get('downloads').then((r) => { dl = mgMerge('downloads', r.downloads); $('#parallel').value = dl.parallel; });
 chrome.storage.onChanged.addListener((c) => { if (c.downloads) { dl = mgMerge('downloads', c.downloads.newValue); $('#parallel').value = dl.parallel; } });
 $('#parallel').onchange = (e) => { dl = { ...dl, parallel: Number(e.target.value) }; chrome.storage.local.set({ downloads: dl }); };
-$('#stop').onclick = () => { state.stop = true; $('#stop').disabled = true; $('#stop').textContent = 'Останавливаю…'; };
+$('#stop').onclick = () => { state.stop = true; $('#stop').disabled = true; $('#stop').textContent = mgT('Останавливаю…'); };
 
 async function runQueue(list, job) {
   state.stop = false;
@@ -553,10 +555,10 @@ $('#download').onclick = async () => {
       console.warn('download failed', it.url, e);
       fail++;
     }
-    progress(++done, list.length, 'скачано');
+    progress(++done, list.length, mgT('скачано'));
   });
   setBusy(false);
-  toast(`Скачано: ${ok}${fail ? `, ошибок: ${fail}` : ''}${left ? `, остановлено, не начато: ${left}` : ''} → Загрузки/${folder}/`, 5000);
+  toast(mgT`Скачано: ${ok}${fail ? mgT`, ошибок: ${fail}` : ''}${left ? mgT`, остановлено, не начато: ${left}` : ''} → Загрузки/${folder}/`, 5000);
   setTimeout(() => progress(0, 0), 3000);
 };
 
@@ -568,7 +570,7 @@ $('#saveDir').onclick = async () => {
   try {
     root = await window.showDirectoryPicker({ id: 'media-grabber', mode: 'readwrite', startIn: 'downloads' });
   } catch (e) {
-    if (e.name !== 'AbortError') toast(`Не удалось открыть папку: ${e.message}`);
+    if (e.name !== 'AbortError') toast(mgT`Не удалось открыть папку: ${e.message}`);
     return;
   }
   const folder = folderName();
@@ -605,20 +607,20 @@ $('#saveDir').onclick = async () => {
           await res.body.pipeTo(w);
           // при сжатии (content-encoding) content-length не равен размеру распакованного файла
           const expected = res.headers.get('content-encoding') ? 0 : Number(res.headers.get('content-length')) || 0;
-          if (expected && (await fh.getFile()).size !== expected) throw new Error('файл скачан не полностью');
+          if (expected && (await fh.getFile()).size !== expected) throw new Error(mgT('файл скачан не полностью'));
           ok++;
         } catch (e) {
           console.warn('save failed', it.url, e);
           failed.push(it);
           fail++;
         }
-        progress(++done, list.length, 'сохранено');
+        progress(++done, list.length, mgT('сохранено'));
     });
   } catch (e) {
-    toast(`Ошибка: ${e.message}`, 5000);
+    toast(mgT`Ошибка: ${e.message}`, 5000);
   }
   setBusy(false);
-  toast(`Сохранено: ${ok}${fail ? `, ошибок: ${fail} (попробуйте «Скачать в Загрузки» для них)` : ''}${left ? `, остановлено, не начато: ${left}` : ''} → ${root.name}/${folder}/`, 5000);
+  toast(mgT`Сохранено: ${ok}${fail ? mgT`, ошибок: ${fail} (попробуйте «Скачать в Загрузки» для них)` : ''}${left ? mgT`, остановлено, не начато: ${left}` : ''} → ${root.name}/${folder}/`, 5000);
   if (failed.length) {
     // оставляем выбранными только неудачные — удобно повторить другим способом
     state.selected = new Set(failed.map((i) => i.url));
@@ -628,10 +630,10 @@ $('#saveDir').onclick = async () => {
 };
 
 function pageJob(btn, action) {
-  if (!/^https?:/.test(state.pageUrl)) { toast('Работает только со страницами http(s)'); return; }
+  if (!/^https?:/.test(state.pageUrl)) { toast(mgT('Работает только со страницами http(s)')); return; }
   const b = $(btn);
   b.disabled = true;
-  setStatus(action === 'dub' ? 'Дубляж: запуск…' : 'yt-dlp: запуск…');
+  setStatus(action === 'dub' ? mgT('Дубляж: запуск…') : mgT('yt-dlp: запуск…'));
   // задача идёт в background.js: страницу результатов можно закрыть, статус останется на значке расширения
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const onUpdate = (u) => {
@@ -653,7 +655,7 @@ $('#dub').onclick = () => pageJob('#dub', 'dub');
 // Плеер (IINA, PotPlayer) получает файл целиком, поэтому ролики идут подряд, а список виден в его панели плейлиста.
 $('#playlist').onclick = async () => {
   const list = visibleSelected().filter(playable);
-  if (!list.length) { toast('Выберите видео или аудио'); return; }
+  if (!list.length) { toast(mgT('Выберите видео или аудио')); return; }
   const folder = folderName();
   const lines = ['#EXTM3U', `#PLAYLIST:${state.pageTitle || folder}`];
   for (const it of list) lines.push(`#EXTINF:-1,${it.name.replace(/[\r\n]+/g, ' ')}`, it.url);
@@ -661,22 +663,22 @@ $('#playlist').onclick = async () => {
   let id;
   try {
     id = await chrome.downloads.download({ url, filename: `${folder}/${folder}.m3u`, conflictAction: 'overwrite', saveAs: false });
-  } catch (e) { toast(`Не удалось сохранить плейлист: ${e.message}`, 5000); return; }
-  if (!await finished(id)) { toast('Не удалось сохранить плейлист', 5000); return; }
+  } catch (e) { toast(mgT`Не удалось сохранить плейлист: ${e.message}`, 5000); return; }
+  if (!await finished(id)) { toast(mgT('Не удалось сохранить плейлист'), 5000); return; }
   const [d] = await chrome.downloads.search({ id });
-  if (!player) { toast(`Плейлист сохранён: Загрузки/${folder}/${folder}.m3u`, 5000); return; }
+  if (!player) { toast(mgT`Плейлист сохранён: Загрузки/${folder}/${folder}.m3u`, 5000); return; }
   if (!await mgPlayerReady(player)) return;
   const a = document.createElement('a');
   // IINA берёт адрес file://, PotPlayer (Windows) — обычный путь к файлу
   a.href = player.href(d.filename.startsWith('/') ? `file://${d.filename.split('/').map(encodeURIComponent).join('/')}` : d.filename);
   a.click();
-  toast(`Плейлист из ${list.length} — открываю в ${player.name}. Файл: Загрузки/${folder}/${folder}.m3u`, 5000);
+  toast(mgT`Плейлист из ${list.length} — открываю в ${player.name}. Файл: Загрузки/${folder}/${folder}.m3u`, 5000);
 };
 
 $('#copyLinks').onclick = async () => {
   const list = visibleSelected().filter((i) => !i.url.startsWith('data:'));
   await navigator.clipboard.writeText(list.map((i) => i.url).join('\n'));
-  toast(`Скопировано ссылок: ${list.length}`);
+  toast(mgT`Скопировано ссылок: ${list.length}`);
 };
 
 // ---------------------------------------------------------------- старт
