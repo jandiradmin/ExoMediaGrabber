@@ -1,4 +1,4 @@
-"""Посредник (native messaging host) между расширением Media Grabber и yt-dlp.
+"""Посредник (native messaging host) между расширением ExoMediaGrabber и yt-dlp.
 
 Расширение открывает соединение, присылает {"url", "title"} и получает
 сообщения {"type": "progress"|"status"|"done", ...}. Файл сохраняется в
@@ -88,6 +88,104 @@ def run(ytdlp, url, outdir, cookies_from=None):
     code = p.wait()
     errors = [l for l in tail if 'ERROR' in l] or tail[-3:]
     return code, files, '\n'.join(errors)
+
+
+def pick_subs(info):
+    """Дорожка субтитров: (язык, автоматические?). Сначала на языке видео, авторские раньше автоматических."""
+    subs = {k: v for k, v in (info.get('subtitles') or {}).items() if k not in ('live_chat', 'danmaku', 'rechat')}
+    auto = info.get('automatic_captions') or {}
+    lang = info.get('language') or ''
+    base = lang.split('-')[0]
+
+    def match(tracks):
+        if not base:
+            return None
+        return next((k for k in (lang, base) if k in tracks), None) or next((k for k in tracks if k.split('-')[0] == base), None)
+
+    if match(subs):
+        return match(subs), False
+    # «xx-orig» — распознанная речь; остальные автоматические дорожки YouTube — её машинный перевод
+    orig = [k for k in auto if k.endswith('-orig')]
+    k = next((o for o in orig if base and o == f'{base}-orig'), None) or (orig[0] if len(orig) == 1 else None)
+    if k:
+        return k, True
+    if subs:
+        return next((k for p in ('ru', 'en') for k in subs if k.split('-')[0] == p), next(iter(subs))), False
+    k = match(auto) or (orig[0] if orig else None) or next((p for p in ('ru', 'en') if p in auto), None) or next(iter(auto), None)
+    return (k, True) if k else (None, False)
+
+
+CUE_TIME = re.compile(r'^(?:(\d+):)?(\d+):(\d+)[.,](\d+)\s*-->')
+
+
+def parse_vtt(text):
+    """VTT или SRT → [[секунда, текст], …]. Разметку и повторы строк убирает расширение (summary.js)."""
+    cues, cur = [], None
+    for line in text.replace('\r\n', '\n').split('\n'):
+        m = CUE_TIME.match(line)
+        if m:
+            cur = [int(m[1] or 0) * 3600 + int(m[2]) * 60 + int(m[3]) + float('0.' + m[4]), '']
+            cues.append(cur)
+        elif not line.strip():
+            # у YouTube внутри реплики бывает строка из пробела; конец реплики — совсем пустая
+            if not line:
+                cur = None
+        elif cur is not None:
+            cur[1] += ('\n' if cur[1] else '') + line
+    return [c for c in cues if c[1]]
+
+
+def subtitles(ytdlp, url):
+    """Субтитры видео без скачивания самого видео."""
+    send({'type': 'status', 'text': 'yt-dlp: ищу субтитры…'})
+    tmp = tempfile.mkdtemp(prefix='mgsubs-')
+    try:
+        def info_of(extra):
+            r = subprocess.run([ytdlp, '-J', '--skip-download', '--no-playlist', '--ignore-no-formats-error', *extra, '--', url],
+                               capture_output=True, text=True, encoding='utf-8', stdin=subprocess.DEVNULL)
+            errors = [l for l in r.stderr.splitlines() if 'ERROR' in l]
+            try:
+                data = json.loads(r.stdout)
+            except ValueError:
+                data = None
+            return data if isinstance(data, dict) else None, '\n'.join(errors)
+
+        extra = []
+        info, err = info_of(extra)
+        if not info and NEEDS_LOGIN.search(err):
+            browser = parent_browser()
+            send({'type': 'status', 'text': f'Нужен вход — повторяю с cookies из {browser}…'})
+            extra = ['--cookies-from-browser', browser]
+            info, err = info_of(extra)
+        if not info:
+            send({'type': 'done', 'ok': False, 'error': f'yt-dlp не смог открыть это видео: {err[-300:] or "неизвестная ошибка"}'})
+            return
+        lang, auto = pick_subs(info)
+        if not lang:
+            send({'type': 'done', 'ok': False, 'error': 'У этого видео нет субтитров'})
+            return
+        send({'type': 'status', 'text': f'Скачиваю субтитры ({lang})…'})
+        meta = os.path.join(tmp, 'info.json')
+        with open(meta, 'w', encoding='utf-8') as f:
+            json.dump(info, f)
+        r = subprocess.run([ytdlp, '--load-info-json', meta, '--skip-download', '--ignore-no-formats-error', *extra,
+                            '--write-auto-subs' if auto else '--write-subs', '--sub-langs', re.escape(lang),
+                            '--sub-format', 'vtt/srt/best', '--convert-subs', 'vtt', '-P', tmp, '-o', 'subs.%(ext)s'],
+                           capture_output=True, text=True, encoding='utf-8', stdin=subprocess.DEVNULL)
+        files = [f for f in os.listdir(tmp) if f.endswith(('.vtt', '.srt'))]
+        if not files:
+            errors = [l for l in r.stderr.splitlines() if 'ERROR' in l or 'Unable to download' in l]
+            text = '\n'.join(errors)
+            send({'type': 'done', 'ok': False, 'error': 'Сайт временно ограничил запросы субтитров, попробуйте позже' if '429' in text
+                  else f'Субтитры есть, но не скачались: {text[-300:] or "неизвестная ошибка"}'})
+            return
+        with open(os.path.join(tmp, files[0]), encoding='utf-8', errors='replace') as f:
+            cues = parse_vtt(f.read())
+        for i in range(0, len(cues), 1000):  # Chrome принимает от посредника не больше 1 МБ за раз
+            send({'type': 'cues', 'cues': cues[i:i + 1000]})
+        send({'type': 'done', 'ok': True, 'lang': re.sub(r'-orig$', '', lang), 'auto': auto})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def soni_python():
@@ -191,6 +289,9 @@ def main():
     ytdlp = shutil.which('yt-dlp')
     if not ytdlp:
         send({'type': 'done', 'ok': False, 'error': 'yt-dlp не найден. Установите: brew install yt-dlp'})
+        return
+    if msg.get('action') == 'subs':
+        subtitles(ytdlp, msg['url'])
         return
     outdir = os.path.join(base_dir(msg), sanitize(msg.get('title')))
     is_dub = msg.get('action') == 'dub'

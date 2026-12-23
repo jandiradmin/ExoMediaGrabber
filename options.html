@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Media Grabber — настройки</title>
+  <title>ExoMediaGrabber — настройки</title>
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <main>
-    <header><h1>Media Grabber</h1><span id="saved" role="status"></span></header>
+    <header><h1>ExoMediaGrabber</h1><span id="saved" role="status"></span></header>
 
     <section>
       <h2>Кнопки на видео</h2>
@@ -77,6 +77,13 @@
       </div>
     </section>
 
+    <section>
+      <h2>Текст и вывод</h2>
+      <p class="about">Кнопка на видео собирает его субтитры в один текст — это бесплатно и без ключа. Вывод по тексту пишет Claude: текст субтитров и название видео отправляются в Anthropic, платите вы по своему ключу.</p>
+      <form class="row" id="aiForm"><span>Ключ Claude API<small id="aiState" role="status"></small></span><span class="dir"><input type="password" id="aiKey" placeholder="sk-ant-…" aria-label="Ключ Claude API" autocomplete="off" spellcheck="false"><button>Сохранить</button><button type="button" id="aiDel">Удалить</button></span></form>
+      <label class="row"><span>Модель<small>Цена за миллион токенов: текст на входе / ответ. Час разговора — примерно 15 тысяч токенов</small></span><select data-s="ai.model"><option value="claude-opus-5-6">Claude Opus 5.6 — $4 / $20</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6 — $2 / $10</option><option value="claude-haiku-5-5">Claude Haiku 5.5 — от $0,1 / $0,5</option></select></label>
+    </section>
+
     <section data-mac>
       <h2>yt-dlp и дубляж</h2>
       <label class="row"><span>Папка для результата<small>Внутри — папка с названием ролика. Пусто — «Загрузки»</small></span><span class="dir"><input type="text" data-s="ytdlp.dir" placeholder="~/Downloads" spellcheck="false"><button type="button" id="chooseDir">Выбрать…</button><button type="button" id="openDir">Открыть</button></span></label>
@@ -91,6 +98,7 @@
   </main>
   <script src="settings.js"></script>
   <script src="combo.js"></script>
+  <script src="ai.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

@@ -40,6 +40,7 @@
       <button data-a="dlv" aria-label="Скачать без звука: только видеодорожка">${svg(`${DOWN_LEFT}<path d="M15.5 5.5l5 5m0-5-5 5"/>`)}</button>
       <button data-a="ytdlp" aria-label="Скачать через yt-dlp">${svg('<path d="M12 10v8m-3.2-3.2L12 18l3.2-3.2"/><path d="M7 17a4.5 4.5 0 0 1-.6-8.9A6 6 0 0 1 18 9.2 4 4 0 0 1 17.5 17"/>')}</button>
       <button data-a="dub" aria-label="Дубляж: скачать и озвучить по-русски (видео на английском)">${svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>')}</button>
+      <button data-a="sum" aria-label="Текст и вывод: субтитры видео одним текстом и краткий вывод">${svg('<path d="M4 5h16M4 10h16M4 15h9M4 20h6"/><path d="M18 14l1.2 2.8L22 18l-2.8 1.2L18 22l-1.2-2.8L14 18l2.8-1.2z" fill="currentColor" stroke="none"/>')}</button>
       <button data-a="pip" aria-label="Картинка в картинке (Alt/⌥+P)">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/>')}</button>
       <button data-a="copy" aria-label="Копировать ссылку">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
       <span class="q"></span>
@@ -283,6 +284,35 @@
     }
   });
 
+  // Субтитры, которые уже есть у самого <video>. Дорожку, выключенную на странице, включаем скрыто, чтобы браузер её загрузил
+  async function trackCues(v) {
+    const tracks = [...v.textTracks].filter((t) => /^(subtitles|captions)$/.test(t.kind));
+    const t = tracks.find((x) => x.mode === 'showing') || tracks.find((x) => x.cues?.length) || tracks[0];
+    if (!t) return null;
+    const mode = t.mode;
+    if (mode === 'disabled') t.mode = 'hidden';
+    for (let i = 0; i < 15 && !t.cues?.length; i++) await new Promise((r) => setTimeout(r, 200));
+    const list = [...(t.cues || [])].filter((c) => c.text);
+    const cues = list.map((c) => [c.startTime, c.text]);
+    if (mode === 'disabled') t.mode = mode;
+    if (!cues.length) return null;
+    // в потоковом видео (HLS) загружены только субтитры просмотренного куска
+    const partial = !Number.isFinite(v.duration) || (v.duration > 120 && list.at(-1).endTime < v.duration * 0.7) || list[0].startTime > v.duration * 0.3;
+    return { cues, lang: t.language, partial };
+  }
+  async function openSummary(v) {
+    say('Собираю субтитры…', 5000);
+    try {
+      const url = pageOf(v);
+      const title = (url !== location.href && v.closest('ytd-video-preview')?.querySelector('#video-title')?.textContent.trim()) || '';
+      const r = await chrome.runtime.sendMessage({ type: 'summary-open', url, title, ...await trackCues(v) });
+      if (!r?.ok) throw new Error(r?.error || 'не удалось открыть страницу');
+      say('Открыто в новой вкладке');
+    } catch (err) {
+      say(/context invalidated/i.test(err.message) ? 'Расширение обновлено — перезагрузите страницу' : `Ошибка: ${err.message}`);
+    }
+  }
+
   root.addEventListener('click', async (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (!a || !current) return;
@@ -291,6 +321,7 @@
     const v = current;
     if (a === 'ytdlp') { startYtdlp(v); return; }
     if (a === 'dub') { startYtdlp(v, 'dub'); return; }
+    if (a === 'sum') { openSummary(v); return; }
     if (a === 'pip') {
       const r = await window.__mgPip?.open(v);
       if (r && !r.ok) say(r.error); else hide();

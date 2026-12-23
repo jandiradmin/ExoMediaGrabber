@@ -1,4 +1,6 @@
-# Media Grabber
+# ExoMediaGrabber
+
+*Formerly Media Grabber.*
 
 **English** · [Русский](README.ru.md) · Guide: https://exokey.top/mediagrabber/
 
@@ -28,6 +30,7 @@ To update, unzip the new version into the same folder and press ⟳ on the exten
 | ▶ "Open in player" button | [IINA](https://iina.io) | [PotPlayer](https://potplayer.tv) | — |
 | yt-dlp button | yes | not yet | not yet |
 | Russian dubbing | yes | not yet | not yet |
+| Text and summary from subtitles | yes | only subtitles built into the player | only subtitles built into the player |
 
 The extension as a whole has not been tested on Windows and Linux yet; please report problems in [Issues](https://github.com/jandiradmin/MediaGrabber/issues).
 
@@ -82,6 +85,12 @@ Use the path of your own extension folder, then restart the browser. If the exte
 When a site asks for a login, the helper retries with the cookies of the browser you clicked in; macOS asks for Keychain access once.
 To remove it: `bash native/uninstall.sh`.
 
+## Text and summary
+The **Текст и вывод** button on a video collects its subtitles into one text with timestamps, then Claude writes a short summary in Russian. Subtitles come from the player itself or, on macOS, through yt-dlp
+(YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
+
+The text is free. The summary needs your own [Claude API key](https://platform.claude.com/settings/keys), added in the options; the page shows the approximate cost of each summary. Copy the result or save it as `.md`.
+
 ## Russian dubbing (macOS)
 Downloads an English video and voices it in Russian with a local [SoniTranslate](https://github.com/R3gm/SoniTranslate).
 Speech recognition, translation and the voice (Silero, offline) run on your Mac; the online Microsoft voices remain as an option.
@@ -91,12 +100,13 @@ The setup takes several gigabytes; the commands are in the [Russian README](READ
 ## Privacy
 The extension collects nothing and sends nothing to the developer. Settings stay in the browser. Access to all sites is needed to find media and
 show the buttons on videos. Only the downloads themselves and yt-dlp go online (and the optional Microsoft voices for dubbing).
+If you add a Claude API key, the summary sends the video's title and subtitles to Anthropic. The key is stored unencrypted in this browser, out of reach of websites, and is sent only to Anthropic.
 
 Download only what you have the right to, and follow the rules of the sites you use.
 
 ## License
 [MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny, © Blender Foundation, CC BY 3.0.
-Media Grabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
+ExoMediaGrabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
 
 ## Support
-Media Grabber is free. If it helps you, you can [buy me a coffee ☕](https://buymeacoffee.com/exokey). The link is also in the extension: the ☕ button on the results page and at the bottom of the options.
+ExoMediaGrabber is free. If it helps you, you can [buy me a coffee ☕](https://buymeacoffee.com/exokey). The link is also in the extension: the ☕ button on the results page and at the bottom of the options.

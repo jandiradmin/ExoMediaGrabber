@@ -9,9 +9,10 @@ var MG_DEFAULTS = {
     keysFaster: ['Ctrl+ArrowUp', 'Alt+ArrowUp'], keysSlower: ['Ctrl+ArrowDown', 'Alt+ArrowDown'], keysReset: [],
     keysBigger: ['Equal', 'Shift+Equal', 'NumpadAdd'], keysSmaller: ['Minus', 'NumpadSubtract'], // размер окна «картинка в картинке»
   },
-  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, pip: true, copy: true, q: true },
+  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, sum: true, pip: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'silero:xenia', whisper: 'medium', original: 25 },
+  ai: { model: 'claude-opus-5-6' }, // модель для вывода по субтитрам (список — в ai.js)
   pip: { replace: true, auto: true, keepAwake: true, sizeWheel: 'Shift' }, // sizeWheel: с какой клавишей колесо меняет размер окна ('' — никогда)
   ytdlp: { dir: '' }, // папка для yt-dlp и дубляжа ('' — «Загрузки»)
   downloads: { parallel: 3, delay: 0 }, // очередь на странице результатов: файлов одновременно, пауза между ними (с) // окно расширения вместо картинки в картинке сайтов и браузера

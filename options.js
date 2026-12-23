@@ -4,7 +4,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const cfg = {};
 const BUTTONS = {
   iina: 'Открыть в плеере', dl: 'Скачать (прямая ссылка)', dla: 'Instagram: скачать со звуком', dlv: 'Instagram: скачать без звука',
-  ytdlp: 'Скачать через yt-dlp', dub: 'Дубляж', pip: 'Картинка в картинке (Alt/⌥+P)', copy: 'Копировать ссылку', q: 'Качество видео (1080p)',
+  ytdlp: 'Скачать через yt-dlp', dub: 'Дубляж', sum: 'Текст и вывод (по субтитрам)', pip: 'Картинка в картинке (Alt/⌥+P)', copy: 'Копировать ссылку', q: 'Качество видео (1080p)',
 };
 const MODS = MG_MAC ? { Ctrl: 'Ctrl', Alt: '⌥ Option', Shift: '⇧ Shift' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
 const MAC_ONLY = ['ytdlp', 'dub'];
@@ -184,6 +184,25 @@ addEventListener('keydown', (e) => {
 addEventListener('blur', () => { if (rec) { stopRec(); hint('Окно потеряло фокус: сочетание, скорее всего, перехватила система. Попробуйте другое.', true); } });
 
 for (const el of $$('[data-mac]')) el.hidden = !MG_MAC;
+
+// ---- ключ Claude API: сам ключ обратно в поле не показываем
+function renderKey() {
+  const has = !!aiKey.get();
+  if (has) $('#aiState').textContent = `Сохранён, оканчивается на …${aiKey.get().slice(-4)}. Хранится только в этом браузере`;
+  else $('#aiState').innerHTML = 'Создать: <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> (отдельный счёт, не подписка claude.ai)';
+  $('#aiDel').hidden = !has;
+}
+$('#aiForm').onsubmit = (e) => {
+  e.preventDefault();
+  const k = $('#aiKey').value.trim();
+  if (!k) return;
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) { $('#aiState').textContent = 'Не похоже на ключ Claude: он начинается с sk-ant-'; return; }
+  aiKey.set(k);
+  $('#aiKey').value = '';
+  renderKey();
+};
+$('#aiDel').onclick = () => { aiKey.set(''); renderKey(); };
+renderKey();
 
 // ---- папка для yt-dlp и дубляжа: выбор и открытие через посредника (окно выбора папки macOS)
 const nativeCall = (call) => chrome.runtime.sendMessage({ type: 'native-call', call });

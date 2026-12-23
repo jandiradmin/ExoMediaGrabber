@@ -1,5 +1,5 @@
 #!/bin/bash
-# Регистрирует посредника yt-dlp (native messaging host) для Media Grabber
+# Регистрирует посредника yt-dlp (native messaging host) для ExoMediaGrabber
 # во всех найденных Chromium-браузерах. Можно передать ID расширения аргументом.
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -19,7 +19,7 @@ chmod +x "$DIR/run-host.sh"
 MANIFEST=$(cat <<JSON
 {
   "name": "$NAME",
-  "description": "Media Grabber: yt-dlp",
+  "description": "ExoMediaGrabber: yt-dlp",
   "path": "$DIR/run-host.sh",
   "type": "stdio",
   "allowed_origins": ["chrome-extension://$ID/"]

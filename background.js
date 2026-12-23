@@ -344,6 +344,15 @@ async function downloadMerged(tab, msg) {
   return { ok: true, path, size: r.size };
 }
 
+// «Текст и вывод»: данные для summary.html. Храним последние пять, в session помещается 10 МБ
+async function openSummary({ url, title, cues, lang, partial }, tab) {
+  const old = Object.keys(await chrome.storage.session.get(null)).filter((k) => /^sum_\d+$/.test(k)).sort();
+  await chrome.storage.session.remove(old.slice(0, Math.max(0, old.length - 4)));
+  const id = Date.now();
+  await chrome.storage.session.set({ [`sum_${id}`]: { url, title: title || (tab?.title || '').replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '') || url, cues, lang, partial } });
+  await chrome.tabs.create({ url: `summary.html?id=${id}`, ...(tab && { index: tab.index + 1, openerTabId: tab.id }) });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target === 'offscreen') return; // это сообщения для offscreen.js
   if (msg?.type === 'ig-prog') { igAddProgressive(sender.tab?.id, msg.urls).then(() => reply({ ok: true })); return true; }
@@ -367,6 +376,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     reply({ ok: true });
     return;
   }
+  if (msg?.type === 'summary-open') { openSummary(msg, sender.tab).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: e.message })); return true; }
   if (msg?.type === 'native-call') { nativeCall(msg.call).then(reply); return true; }
   if (msg?.type === 'download-merged') {
     downloadMerged(sender.tab, msg).then(reply, (e) => reply({ ok: false, error: e.message }));

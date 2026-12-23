@@ -90,7 +90,7 @@
       small { display: block; padding-left: 24px; opacity: .7; font-weight: 400; }
       hr { border: 0; border-top: 1px solid rgba(128,128,128,.3); margin: 8px 0; }
     </style>
-    <button id="gear" title="Media Grabber: вид YouTube" aria-label="Media Grabber: вид YouTube">
+    <button id="gear" title="ExoMediaGrabber: вид YouTube" aria-label="ExoMediaGrabber: вид YouTube">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="4.6" height="6"/><rect x="9.7" y="4.5" width="4.6" height="6"/><rect x="15.9" y="4.5" width="4.6" height="6"/><rect x="3.5" y="13.5" width="4.6" height="6"/><rect x="9.7" y="13.5" width="4.6" height="6"/><rect x="15.9" y="13.5" width="4.6" height="6"/></svg>
     </button>
     <div id="panel">

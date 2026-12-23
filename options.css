@@ -36,3 +36,5 @@ footer { display: flex; justify-content: space-between; align-items: center; }
 .hosts:empty::before { content: 'Пока нет'; color: var(--muted); }
 #addHost { justify-content: flex-start; gap: 8px; }
 #host { flex: 1; max-width: 280px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }
+.about { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+[hidden] { display: none !important; }

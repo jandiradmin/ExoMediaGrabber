@@ -48,7 +48,7 @@
     configurable: true, writable: true,
     value: function pause() {
       if (!ownPause && this.hasAttribute?.('data-mg-in-pip') && !this.ended) {
-        if (!told) { told = true; console.info('Media Grabber: сайт поставил видео в окне «картинка в картинке» на паузу — пропущено'); }
+        if (!told) { told = true; console.info('ExoMediaGrabber: сайт поставил видео в окне «картинка в картинке» на паузу — пропущено'); }
         return;
       }
       return origPause.call(this);
