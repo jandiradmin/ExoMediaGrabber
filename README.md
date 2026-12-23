@@ -14,9 +14,9 @@ The extension's interface is in Russian.
 ![Buttons on a video and speed by mouse wheel](docs/youtube.jpg)
 
 ## Install
-1. Download [MediaGrabber.zip](https://github.com/jandiradmin/MediaGrabber/releases/latest/download/MediaGrabber.zip) and unzip it into a folder you will keep.
+1. Download [ExoMediaGrabber.zip](https://github.com/jandiradmin/ExoMediaGrabber/releases/latest/download/ExoMediaGrabber.zip) and unzip it into a folder you will keep.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the unzipped `MediaGrabber` folder.
+3. Click **Load unpacked** and choose the unzipped `ExoMediaGrabber` folder.
 4. Pin the icon to the toolbar.
 
 To update, unzip the new version into the same folder and press ⟳ on the extension's card.
@@ -32,7 +32,7 @@ To update, unzip the new version into the same folder and press ⟳ on the exten
 | Russian dubbing | yes | not yet | not yet |
 | Text and summary from subtitles | yes | only subtitles built into the player | only subtitles built into the player |
 
-The extension as a whole has not been tested on Windows and Linux yet; please report problems in [Issues](https://github.com/jandiradmin/MediaGrabber/issues).
+The extension as a whole has not been tested on Windows and Linux yet; please report problems in [Issues](https://github.com/jandiradmin/ExoMediaGrabber/issues).
 
 ## Use
 
@@ -78,7 +78,7 @@ Saves the video of the current page with [yt-dlp](https://github.com/yt-dlp/yt-d
 
 ```
 brew install yt-dlp ffmpeg
-bash ~/MediaGrabber/native/install.sh
+bash ~/ExoMediaGrabber/native/install.sh
 ```
 
 Use the path of your own extension folder, then restart the browser. If the extension ID differs, pass it: `install.sh <ID>`.
@@ -86,7 +86,7 @@ When a site asks for a login, the helper retries with the cookies of the browser
 To remove it: `bash native/uninstall.sh`.
 
 ## Text and summary
-The **Текст и вывод** button on a video collects its subtitles into one text with timestamps, then Claude writes a short summary in Russian. Subtitles come from the player itself or, on macOS, through yt-dlp
+The **Текст и вывод** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in Russian: a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
 (YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
 
 The text is free. The summary needs your own [Claude API key](https://platform.claude.com/settings/keys), added in the options; the page shows the approximate cost of each summary. Copy the result or save it as `.md`.

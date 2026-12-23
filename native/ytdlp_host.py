@@ -183,7 +183,8 @@ def subtitles(ytdlp, url):
             cues = parse_vtt(f.read())
         for i in range(0, len(cues), 1000):  # Chrome принимает от посредника не больше 1 МБ за раз
             send({'type': 'cues', 'cues': cues[i:i + 1000]})
-        send({'type': 'done', 'ok': True, 'lang': re.sub(r'-orig$', '', lang), 'auto': auto})
+        send({'type': 'done', 'ok': True, 'lang': re.sub(r'-orig$', '', lang), 'auto': auto,
+              'chapters': [[c.get('start_time') or 0, c.get('title') or ''] for c in info.get('chapters') or []]})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
