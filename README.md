@@ -86,6 +86,8 @@ When a site asks for a login, the helper retries with the cookies of the browser
 To remove it: `bash native/uninstall.sh`.
 
 ## Text and summary
+
+![Text and summary page, an example](docs/summary.jpg)
 The **Текст и вывод** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in Russian: a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
 (YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
 
@@ -105,7 +107,7 @@ If you add a Claude API key, the summary sends the video's title and subtitles t
 Download only what you have the right to, and follow the rules of the sites you use.
 
 ## License
-[MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny, © Blender Foundation, CC BY 3.0.
+[MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny, subtitles: Sintel, © Blender Foundation, CC BY 3.0.
 ExoMediaGrabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
 
 ## Support

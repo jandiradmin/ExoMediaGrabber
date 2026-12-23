@@ -150,6 +150,8 @@ macOS при этом один раз спросит доступ к связк�
 Удаление: `bash native/uninstall.sh`.
 
 ## Текст и вывод
+
+![Страница «Текст и вывод», пример](docs/summary.jpg)
 Кнопка **Текст и вывод** на видео собирает его субтитры в один текст с отметками времени, а Claude составляет по нему текст на русском: коротко о чём видео, разделы с заголовками и вывод. Разделы раскрываются щелчком, у каждого есть время и кнопка «Копировать».
 
 - Субтитры берутся из самого плеера, а на macOS ещё и через yt-dlp (в том числе автоматические субтитры YouTube; нужен `native/install.sh`, см. выше). Видео без субтитров не распознаётся.
@@ -210,7 +212,7 @@ mkdir -p offline_models/silero && curl -L -o offline_models/silero/v5_ru.pt http
 Скачивайте только то, на что у вас есть права, и соблюдайте правила сайтов.
 
 ## Лицензия
-[MIT](LICENSE). SoniTranslate — отдельный проект под Apache 2.0. Кадры на скриншотах: Big Buck Bunny, © Blender Foundation, CC BY 3.0.
+[MIT](LICENSE). SoniTranslate — отдельный проект под Apache 2.0. Кадры на скриншотах: Big Buck Bunny, субтитры: Sintel, © Blender Foundation, CC BY 3.0.
 ExoMediaGrabber не связан с YouTube, Instagram, IINA и PotPlayer.
 
 ## Поддержать
