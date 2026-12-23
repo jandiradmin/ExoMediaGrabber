@@ -12,7 +12,7 @@ var MG_DEFAULTS = {
   buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, sum: true, pip: true, copy: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'silero:xenia', whisper: 'medium', original: 25 },
-  ai: { model: 'claude-opus-5-6' }, // модель для вывода по субтитрам (список — в ai.js)
+  ai: { model: 'claude-opus-5-6', lang: '' }, // вывод по субтитрам: модель (список — в ai.js) и язык ('' — как у интерфейса)
   pip: { replace: true, auto: true, keepAwake: true, sizeWheel: 'Shift' }, // sizeWheel: с какой клавишей колесо меняет размер окна ('' — никогда)
   ytdlp: { dir: '' }, // папка для yt-dlp и дубляжа ('' — «Загрузки»)
   downloads: { parallel: 3, delay: 0 }, // очередь на странице результатов: файлов одновременно, пауза между ними (с) // окно расширения вместо картинки в картинке сайтов и браузера

@@ -11,7 +11,7 @@
     <header><h1>ExoMediaGrabber</h1><span id="saved" role="status"></span></header>
 
     <section>
-      <label class="row"><span>Язык<small>Кнопок, меню и настроек. На этом же языке Claude пишет вывод по видео</small></span><select id="lang"></select></label>
+      <label class="row"><span>Язык<small>Кнопок, меню и настроек. Язык вывода по видео выбирается ниже, в разделе «Текст и вывод»</small></span><select id="lang"></select></label>
     </section>
 
     <section>
@@ -85,6 +85,7 @@
       <h2>Текст и вывод</h2>
       <p class="about">Кнопка на видео собирает его субтитры в один текст — это бесплатно и без ключа. Вывод по тексту пишет Claude: текст субтитров и название видео отправляются в Anthropic, платите вы по своему ключу.</p>
       <form class="row" id="aiForm"><span>Ключ Claude API<small id="aiState" role="status"></small></span><span class="dir"><input type="password" id="aiKey" placeholder="sk-ant-…" aria-label="Ключ Claude API" autocomplete="off" spellcheck="false"><button>Сохранить</button><button type="button" id="aiDel">Удалить</button></span></form>
+      <label class="row"><span>Язык вывода<small>Видео может быть на любом языке: Claude читает оригинал, а пишет на выбранном. Исходный текст не переводится</small></span><select data-s="ai.lang"><option value="">Как у интерфейса</option><option value="en">English</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh-CN">简体中文</option></select></label>
       <label class="row"><span>Модель<small>Цена за миллион токенов: текст на входе / ответ. Час разговора — примерно 15 тысяч токенов на входе и 3–5 тысяч в ответе</small></span><select data-s="ai.model"><option value="claude-opus-5-6">Claude Opus 5.6 — $4 / $20</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6 — $2 / $10</option><option value="claude-haiku-5-5">Claude Haiku 5.5 — от $0,1 / $0,5</option></select></label>
     </section>
 

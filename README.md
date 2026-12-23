@@ -88,7 +88,7 @@ To remove it: `bash native/uninstall.sh`.
 ## Text and summary
 
 ![Text and summary page, an example](docs/summary.jpg)
-The **Text and summary** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in the interface language: a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
+The **Text and summary** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in the language you pick in the settings, whatever language the video is in (the interface language by default): a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
 (YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
 
 The text is free. The summary needs your own [Claude API key](https://platform.claude.com/settings/keys), added in the options; the page shows the approximate cost of each summary. Copy the result or save it as `.md`.

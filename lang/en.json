@@ -77,7 +77,6 @@
  },
  "p": {
   "Коротко": "In short",
-  "Вывод": "Conclusion",
   "Ключ API не подошёл. Проверьте его в настройках расширения": "The API key was rejected. Check it in the extension settings",
   "На счёте Claude Console закончились средства. Пополнить: platform.claude.com → Billing": "Your Claude Console balance has run out. Top up: platform.claude.com → Billing",
   "Слишком много запросов. Подождите минуту и повторите": "Too many requests. Wait a minute and try again",
@@ -230,7 +229,6 @@
   "Онлайн, сервис Microsoft (медленно при сбоях)": "Online, Microsoft service (slow during outages)",
   "ExoMediaGrabber — настройки": "ExoMediaGrabber — settings",
   "Язык": "Language",
-  "Кнопок, меню и настроек. На этом же языке Claude пишет вывод по видео": "For buttons, menus and settings. Claude writes video summaries in the same language",
   "Кнопки на видео": "Buttons on videos",
   "Показывать панель при наведении на видео": "Show the panel when hovering over a video",
   "Картинка в картинке: всегда окно расширения": "Picture in picture: always use the extension’s window",
@@ -404,6 +402,10 @@
   "файл не фрагментированный": "the file is not fragmented",
   "нет фрагментов": "no fragments",
   "tfhd с base_data_offset не поддерживается": "tfhd with base_data_offset is not supported",
-  "нет превью": "no preview"
+  "нет превью": "no preview",
+  "Кнопок, меню и настроек. Язык вывода по видео выбирается ниже, в разделе «Текст и вывод»": "For buttons, menus and settings. The summary language is set below, under “Text and summary”",
+  "Язык вывода": "Summary language",
+  "Видео может быть на любом языке: Claude читает оригинал, а пишет на выбранном. Исходный текст не переводится": "The video can be in any language: Claude reads the original and writes in the one you pick. The source text is not translated",
+  "Как у интерфейса": "Same as interface"
  }
 }

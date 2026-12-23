@@ -168,13 +168,13 @@ async function run() {
     return;
   }
   const { ai } = await chrome.storage.local.get('ai');
-  const { model } = mgMerge('ai', ai);
+  const { model, lang } = mgMerge('ai', ai);
   $('#run').disabled = true;
   $('#copySum').hidden = $('#openSum').hidden = true;
   $('#sum').replaceChildren();
   note($('#sumNote'), mgT`${AI_MODELS[model]?.name || 'Claude'} читает текст…`);
   try {
-    const r = await aiSummary({ title: job.title, auto, transcript: plain(), model }, (t) => { note($('#sumNote'), mgT('Пишет…')); renderSummary(t); });
+    const r = await aiSummary({ title: job.title, auto, transcript: plain(), model, lang }, (t) => { note($('#sumNote'), mgT('Пишет…')); renderSummary(t); });
     showSummary(r.text);
     const cost = mgT`Стоимость ≈ $${r.cost < 0.01 ? r.cost.toFixed(4) : r.cost.toFixed(2)}`;
     note($('#sumNote'), r.cut ? mgT`Ответ обрезан по длине. ${cost}` : cost, r.cut);

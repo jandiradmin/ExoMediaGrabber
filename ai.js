@@ -11,14 +11,18 @@ const aiKey = {
   set: (k) => (k ? localStorage.setItem('anthropicKey', k) : localStorage.removeItem('anthropicKey')),
 };
 
-const aiSystem = () => `Ты помогаешь понять видео, не просматривая его. Тебе дают субтитры ролика с отметками времени; составь по ним связный текст на языке: ${mgLang.LANGS[mgLang.code]}, на каком бы языке ни было видео. Заголовки тоже пиши на этом языке.
+const AI_HEADS = { // заголовки вывода: его язык может отличаться от языка интерфейса
+  en: ['In short', 'Conclusion'], ru: ['Коротко', 'Вывод'], uk: ['Коротко', 'Висновок'], ja: ['概要', '結論'], ko: ['요약', '결론'], 'zh-CN': ['概要', '结论'],
+};
+const aiLang = (l) => (AI_HEADS[l] ? l : mgLang.code);
+const aiSystem = (lang) => `Ты помогаешь понять видео, не просматривая его. Тебе дают субтитры ролика с отметками времени; составь по ним связный текст на языке: ${mgLang.LANGS[lang]}, на каком бы языке ни было видео. Заголовки тоже пиши на этом языке.
 
 Формат ответа:
-## ${mgT('Коротко')}
+## ${AI_HEADS[lang][0]}
 2–3 предложения: о чём видео и к чему оно приходит.
 ## [0:00] Заголовок раздела
 Один — три абзаца обычного текста: что в этой части говорят, показывают и доказывают, с важными именами, числами и примерами.
-## ${mgT('Вывод')}
+## ${AI_HEADS[lang][1]}
 Что из этого следует для зрителя.
 
 Разделы идут по порядку видео и делят его по темам, а не по равным отрезкам: от 3 для короткого ролика до 12 для длинного. В квадратных скобках — время начала раздела, взятое из субтитров. Заголовок короткий и называет суть, чтобы по одним заголовкам было понятно содержание. Абзацы разделяй пустой строкой. Это пересказ связным текстом, а не расшифровка реплик и не список.
@@ -35,7 +39,7 @@ function aiError(status, body) {
 }
 
 // onText(весь текст на сейчас). Возвращает { text, cost, cut }
-async function aiSummary({ title, auto, transcript, model }, onText) {
+async function aiSummary({ title, auto, transcript, model, lang }, onText) {
   const m = AI_MODELS[model] || AI_MODELS['claude-opus-5-6'];
   if (!AI_MODELS[model]) model = 'claude-opus-5-6';
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -51,7 +55,7 @@ async function aiSummary({ title, auto, transcript, model }, onText) {
       model, max_tokens: 32000, stream: true,
       thinking: { type: 'adaptive' }, output_config: { effort: 'medium' },
       ...(m.fallback && { fallbacks: 'default' }), // если фильтр отклонит запрос, ответит запасная модель
-      system: aiSystem(),
+      system: aiSystem(aiLang(lang)),
       messages: [{ role: 'user', content: `Название: ${title}\nСубтитры: ${auto ? 'автоматические' : 'от автора видео'}\n\n<subtitles>\n${transcript}\n</subtitles>` }],
     }),
   }).catch(() => { throw new Error(mgT('Нет связи с api.anthropic.com. Проверьте интернет или VPN')); });
