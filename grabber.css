@@ -198,3 +198,4 @@ body.list .meta .m { max-width: 220px; }
 /* Buy Me a Coffee */
 .coffee { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #ffdd00; text-decoration: none; font-size: 17px; }
 .coffee:hover, .coffee:focus-visible { filter: brightness(.95); outline: 2px solid currentColor; outline-offset: 1px; }
+.site { flex: none; color: var(--accent); font-size: 13px; }

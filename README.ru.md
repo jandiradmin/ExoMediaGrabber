@@ -2,7 +2,7 @@
 
 *Раньше называлось Media Grabber.*
 
-[English](README.md) · **Русский** · Страница и инструкция: https://exokey.top/mediagrabber/
+[English](README.md) · **Русский** · Страница и инструкция: https://exokey.top/mediagrabber/ · Все продукты: [exokey.top](https://exokey.top/)
 
 <a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
 
@@ -217,4 +217,4 @@ mkdir -p offline_models/silero && curl -L -o offline_models/silero/v5_ru.pt http
 ExoMediaGrabber не связан с YouTube, Instagram, IINA и PotPlayer.
 
 ## Поддержать
-ExoMediaGrabber бесплатный. Если он вам полезен, можно [угостить автора кофе ☕](https://buymeacoffee.com/exokey). Ссылка есть и в расширении: кнопка ☕ на странице результатов и внизу настроек.
+ExoMediaGrabber бесплатный. Если он вам полезен, можно [угостить автора кофе ☕](https://buymeacoffee.com/exokey). Ссылка есть и в расширении: кнопка ☕ на странице результатов, а также внизу настроек и страницы вывода. Все наши продукты: [exokey.top](https://exokey.top/).

@@ -2,7 +2,7 @@
 
 *Formerly Media Grabber.*
 
-**English** · [Русский](README.ru.md) · Guide: https://exokey.top/mediagrabber/
+**English** · [Русский](README.ru.md) · Guide: https://exokey.top/mediagrabber/ · All products: [exokey.top](https://exokey.top/)
 
 <a href="https://buymeacoffee.com/exokey"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-exokey-FFDD00?logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee"></a>
 
@@ -111,4 +111,4 @@ Download only what you have the right to, and follow the rules of the sites you 
 ExoMediaGrabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
 
 ## Support
-ExoMediaGrabber is free. If it helps you, you can [buy me a coffee ☕](https://buymeacoffee.com/exokey). The link is also in the extension: the ☕ button on the results page and at the bottom of the options.
+ExoMediaGrabber is free. If it helps you, you can [buy me a coffee ☕](https://buymeacoffee.com/exokey). The link is also in the extension: the ☕ button on the results page, and at the bottom of the options and the summary page. All our products: [exokey.top](https://exokey.top/).
