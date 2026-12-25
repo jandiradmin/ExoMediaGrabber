@@ -55,6 +55,41 @@
     },
   });
 
+  // Пока в самом окне не кликнули, браузер не даёт ему запускать видео со звуком (NotAllowedError), а при смене
+  // громкости ставит паузу: следующая серия не начиналась. На странице клик уже был, поэтому на мгновение
+  // возвращаем видео туда, выполняем действие и сразу ставим обратно — воспроизведение при этом не прерывается.
+  const locked = (v) => v.hasAttribute?.('data-mg-in-pip') && v.ownerDocument !== document && v.parentNode
+    && !v.ownerDocument.defaultView?.navigator.userActivation?.hasBeenActive;
+  const viaPage = (v, fn) => {
+    if (!locked(v)) return fn();
+    const { parentNode, nextSibling } = v;
+    (document.body || document.documentElement).append(v);
+    try { return fn(); } finally { parentNode.insertBefore(v, nextSibling); }
+  };
+  const origPlay = media.play;
+  Object.defineProperty(media, 'play', {
+    configurable: true, writable: true,
+    value: function play() { return viaPage(this, () => origPlay.call(this)); },
+  });
+  for (const k of ['volume', 'muted']) {
+    const d = Object.getOwnPropertyDescriptor(media, k);
+    Object.defineProperty(media, k, { ...d, set(x) { viaPage(this, () => d.set.call(this, x)); } });
+  }
+
+  // Playerjs, когда у следующей серии другой тип файла, удаляет своё видео и создаёт новое. Видео в этот момент
+  // в окне, и removeChild падал с ошибкой. Помечаем видео ненужным — pip.js заберёт в окно новое.
+  let home = null; // место видео на странице
+  const freeHome = () => { if (home) delete home.removeChild; home = null; };
+  document.addEventListener('mg-pip-home', (e) => {
+    freeHome();
+    home = e.target;
+    home.removeChild = function removeChild(c) {
+      if (c?.parentNode !== this && c?.hasAttribute?.('data-mg-in-pip')) { c.setAttribute('data-mg-pip-gone', ''); return c; }
+      return Node.prototype.removeChild.call(this, c);
+    };
+  }, true);
+  window.addEventListener('mg-pip-closed', freeHome);
+
   // Плееры Playerjs (filmix и многие кинотеатры): окно pip.js меняет громкость, скорость и серию их командами
   // (player.api(...)), тогда плеер сайта знает о переменах и не возвращает своё. Экземпляры Playerjs лежат
   // в window.pljssglobal; если его нет — ищем глобальные объекты с api() и конструктором Playerjs.

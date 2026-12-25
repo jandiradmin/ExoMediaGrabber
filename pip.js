@@ -168,6 +168,15 @@
     off.push(() => clearInterval(track));
   }
 
+  // Пока в окне не кликнули, видео со звуком в нём нельзя запустить, а смена громкости ставит паузу.
+  // Делаем это на странице и сразу возвращаем видео в окно (подробнее — в pip-hook.js).
+  function viaPage(v, fn) {
+    if (v.ownerDocument === document || !v.parentNode || v.ownerDocument.defaultView?.navigator.userActivation?.hasBeenActive) return fn();
+    const { parentNode, nextSibling } = v;
+    (document.body || document.documentElement).append(v);
+    try { return fn(); } finally { parentNode.insertBefore(v, nextSibling); }
+  }
+
   async function openDoc(video) {
     if (win) closeWin(); // окно у страницы может быть только одно
     const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
@@ -189,6 +198,7 @@
     // останавливает ролик, когда его место на странице опустело). Пауза из окна идёт мимо этой защиты.
     video.setAttribute('data-mg-in-pip', '');
     cur.off.push(() => video.removeAttribute('data-mg-in-pip'));
+    cur.parent?.dispatchEvent(new CustomEvent('mg-pip-home'));
     d.body.prepend(video);
     if (wasPlaying) video.play().catch(() => {});
 
@@ -217,11 +227,45 @@
       $('.time').textContent = live ? mgT('эфир') : `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
     };
     let seeking = false;
-    for (const t of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange', 'durationchange', 'loadedmetadata']) on(video, t, render);
-    for (const t of ['play', 'pause', 'ended', 'emptied']) on(video, t, () => sendAwake());
+    // События самого видео: сайт может заменить видео новым (adopt ниже), тогда вешаем их на новое
+    const videoOn = [];
+    const onVideo = (type, fn) => { videoOn.push([type, fn]); video.addEventListener(type, fn); };
+    cur.off.push(() => videoOn.forEach(([type, fn]) => video.removeEventListener(type, fn)));
+    for (const t of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange', 'durationchange', 'loadedmetadata']) onVideo(t, render);
+    for (const t of ['play', 'pause', 'ended', 'emptied']) onVideo(t, () => sendAwake());
     render();
 
-    const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
+    const play = () => viaPage(video, () => video.play());
+    const setVol = (v) => viaPage(video, () => { video.volume = v; });
+    const setMuted = (m) => viaPage(video, () => { video.muted = m; });
+    const toggle = () => (video.paused ? play().catch(() => {}) : video.pause());
+
+    // Плеер сайта удалил своё видео и создал новое на том же месте (следующая серия) — берём в окно новое
+    const adopt = () => {
+      if (!cur || (video.isConnected && !video.hasAttribute('data-mg-pip-gone'))) return;
+      const fresh = cur.parent?.querySelector('video');
+      if (!fresh || fresh === video) return;
+      const old = video, go = !fresh.paused;
+      const vol = heldVol ?? shownVolume(old), rate = heldRate ?? old.playbackRate, muted = old.muted;
+      videoOn.forEach(([type, fn]) => old.removeEventListener(type, fn));
+      old.remove();
+      old.removeAttribute('data-mg-in-pip');
+      video = fresh;
+      Object.assign(cur, { video, parent: video.parentNode, next: video.nextSibling });
+      video.setAttribute('data-mg-in-pip', '');
+      if (!isYT) { video.volume = vol / 100; video.muted = muted; video.playbackRate = rate; }
+      cur.parent.dispatchEvent(new CustomEvent('mg-pip-home'));
+      videoOn.forEach(([type, fn]) => video.addEventListener(type, fn));
+      d.body.prepend(video);
+      if (go) play().catch(() => osd(mgT('Сайт остановил видео — нажмите ▶'), 4000));
+      render();
+      sendAwake();
+    };
+    if (cur.parent) {
+      const mo = new MutationObserver(adopt);
+      mo.observe(cur.parent, { childList: true, subtree: true });
+      cur.off.push(() => mo.disconnect());
+    }
     // На YouTube громкость и скорость держит сам плеер: меняем их и через него (youtube-player.js),
     // иначе он вернёт свои при следующем ролике, рекламе или смене качества
     // Плееры Playerjs (filmix и др.) — так же, их командами (pip-hook.js в мире страницы)
@@ -243,15 +287,15 @@
     const touch = () => {
       ourChange = performance.now();
       if (video.paused) return;
-      const resume = () => { if (performance.now() - ourChange < 600) video.play().catch(() => osd(mgT('Сайт остановил видео — нажмите ▶'))); };
+      const resume = () => { if (performance.now() - ourChange < 600) play().catch(() => osd(mgT('Сайт остановил видео — нажмите ▶'))); };
       video.addEventListener('pause', resume, { once: true });
       setTimeout(() => video.removeEventListener('pause', resume), 600);
     };
-    on(video, 'volumechange', () => {
+    onVideo('volumechange', () => {
       if (isYT || heldVol === null || video.muted) return;
-      if (Math.abs(video.volume * 100 - heldVol) > 1 && mayFight('vol')) video.volume = heldVol / 100;
+      if (Math.abs(video.volume * 100 - heldVol) > 1 && mayFight('vol')) setVol(heldVol / 100);
     });
-    on(video, 'ratechange', () => {
+    onVideo('ratechange', () => {
       if (isYT || heldRate === null) return;
       if (Math.abs(video.playbackRate - heldRate) > 0.01 && mayFight('rate')) video.playbackRate = heldRate;
     });
@@ -259,8 +303,8 @@
       v = Math.min(100, Math.max(0, Math.round(v)));
       touch();
       if (!isYT) heldVol = v;
-      video.volume = v / 100;
-      if (video.muted !== (v === 0)) video.muted = v === 0;
+      setVol(v / 100);
+      if (video.muted !== (v === 0)) setMuted(v === 0);
       tellSite({ volume: v });
       osd(mgT`Громкость ${v}%`);
     };
@@ -309,7 +353,7 @@
       else if (a === 'back10') jump(-10);
       else if (a === 'fwd10') jump(10);
       else if (a === 'prev' || a === 'next') go(a);
-      else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && !video.volume) video.volume = cfg.volStep / 100; tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
+      else if (a === 'mute') { setMuted(!video.muted); if (!video.muted && !video.volume) setVol(cfg.volStep / 100); tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
       else if (a === 'speed') setRate(1);
       else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
       else if (e.target === video && performance.now() - lastWheelAt > 500) toggle(); // касание трекпада посреди прокрутки — не пауза
@@ -349,7 +393,7 @@
       else if (combo === 'Shift+KeyP') go('prev');
       else if (combo === 'ArrowUp') stepVolume(1);
       else if (combo === 'ArrowDown') stepVolume(-1);
-      else if (combo === 'KeyM') video.muted = !video.muted;
+      else if (combo === 'KeyM') setMuted(!video.muted);
       else if (combo === 'BracketRight') stepRate(1);
       else if (combo === 'BracketLeft') stepRate(-1);
       else if (/^(Digit|Numpad)[0-4]$/.test(combo)) scale(Number(combo.slice(-1)));
