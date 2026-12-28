@@ -134,6 +134,17 @@
         if (r.width >= 40 && r.height >= 40 && r.width * r.height < innerWidth * innerHeight * 0.5) return { el, img, src: abs(src), w: r.width, h: r.height };
         if (img) return null;
       }
+      // картинка с pointer-events: none (мышь видит только ссылку вокруг) в список не попадает — ищем внутри
+      const w = el.clientWidth * el.clientHeight;
+      if (!img && !src && w && w < innerWidth * innerHeight * 0.5) {
+        for (const i of [...el.querySelectorAll('img')].slice(0, 20)) {
+          const r = i.getBoundingClientRect();
+          if (x < r.left || x > r.right || y < r.top || y > r.bottom || r.width < 40 || r.height < 40) continue;
+          const c = getComputedStyle(i);
+          const u = i.currentSrc || i.src;
+          if (c.pointerEvents === 'none' && c.visibility === 'visible' && Number(c.opacity) > 0.1 && u && !/^data:image\/svg|\.svg(\?|$)/i.test(u)) return { el: i, img: i, src: abs(u), w: r.width, h: r.height };
+        }
+      }
       const alpha = /rgba?\([^)]*?(?:,\s*([\d.]+))?\)$/.exec(cs.backgroundColor);
       const opaque = cs.backgroundColor.startsWith('rgb(') || Number(alpha?.[1]) > 0.6;
       if (opaque && Number(cs.opacity) > 0.6) return null; // картинку закрывает что-то непрозрачное
