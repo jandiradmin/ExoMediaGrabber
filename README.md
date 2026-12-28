@@ -11,7 +11,7 @@ puts small download buttons on videos, and gives YouTube a denser home grid, mou
 
 The interface is available in English, Russian, Ukrainian, Japanese, Korean and Simplified Chinese. It follows the browser's language; you can pick another one at the top of the settings page.
 
-![Buttons on a video and speed by mouse wheel](docs/youtube.jpg)
+![Buttons on a video and speed by mouse wheel](docs/youtube-en.jpg)
 
 ## Install
 1. Download [ExoMediaGrabber.zip](https://github.com/jandiradmin/ExoMediaGrabber/releases/latest/download/ExoMediaGrabber.zip) and unzip it into a folder you will keep.
@@ -42,7 +42,7 @@ the **🔗 Links** chip adds all other links of the page (copy only, not downloa
 **▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another.
 The tab remembers its filters: chips, search text, sizes, sorting and view.
 
-![Results page](docs/results.jpg)
+![Results page](docs/results-en.jpg)
 
 **Buttons on videos.** Hover over a video. The panel in its corner can open the video in a player, download it, and copy its link.
 On Windows the first click on ▶ asks whether PotPlayer is installed and links to its site.
@@ -65,6 +65,8 @@ The window position (also on a second display) and size are remembered. The scre
 **Image zoom.** Point at a thumbnail and the best version that can be found appears next to it: Amazon, eBay, Etsy, AliExpress, Pinterest, X, Reddit, Wikipedia, Google Images and Shopify stores have their own rules, other sites use what the page itself offers.
 The thumbnail gets buttons: download (S), open in a new tab (O), copy the link (C), and a cross that turns both the buttons and enlarging off on this site. The list of such sites is in the options, where a site can be removed from it. Esc closes the picture. In the options you can turn it off, set a delay, or show it only while a key is held.
 It is off on YouTube from the start, because previews there already play on hover.
+
+![Image zoom: the large picture next to the thumbnail](docs/zoom-en.jpg)
 
 **Right-click and clean copy.** Right-click the extension icon:
 - **Allow right click (this tab)**: the site can no longer block the context menu, text selection,
@@ -91,7 +93,7 @@ To remove it: `bash native/uninstall.sh`.
 
 ## Text and summary
 
-![Text and summary page, an example](docs/summary.jpg)
+![Text and summary page, an example](docs/summary-en.jpg)
 The **Text and summary** button on a video collects its subtitles into one text with timestamps, then Claude writes it up in the language you pick in the settings, whatever language the video is in (the interface language by default): a short overview, topics as collapsible headings with a timestamp and a copy button each, and a conclusion. Subtitles come from the player itself or, on macOS, through yt-dlp
 (YouTube's automatic captions included; run `native/install.sh` first). Videos without subtitles are not transcribed.
 
