@@ -6,7 +6,7 @@
 
   let cfg = mgMerge('zoom');
   chrome.storage.local.get('zoom').then((r) => { cfg = mgMerge('zoom', r.zoom); }).catch(() => {});
-  chrome.storage.onChanged.addListener((c) => { if (c.zoom) { cfg = mgMerge('zoom', c.zoom.newValue); if (!active()) hide(); } });
+  chrome.storage.onChanged.addListener((c) => { if (c.zoom) { cfg = mgMerge('zoom', c.zoom.newValue); if (!active() && !saying) hide(); } });
 
   // Сайт — адрес верхней страницы вкладки, даже если мы во фрейме
   const site = (() => {
@@ -161,13 +161,16 @@
       .bar { display:flex; gap:2px; width:max-content; padding:3px; border-radius:8px; background:rgba(20,20,26,.78); box-shadow:0 1px 6px rgba(0,0,0,.35); }
       button { all:unset; box-sizing:border-box; width:24px; height:24px; display:grid; place-items:center; cursor:pointer; border-radius:6px; color:#fff; }
       button:hover { background:#5b5bd6; }
-      .small button:not([data-a=dl]) { display:none; }
+      .small button:not([data-a=dl], [data-a=off]) { display:none; }
+      [data-a=off] { margin-left:5px; position:relative; }
+      [data-a=off]::before { content:''; position:absolute; left:-4px; top:4px; bottom:4px; width:1px; background:rgba(255,255,255,.35); }
+      [data-a=off]:hover { background:#d43c3c; }
       .t { position:absolute; bottom:calc(100% + 5px); left:0; white-space:nowrap; padding:5px 9px; border-radius:7px; background:rgba(20,20,26,.92); color:#fff; font:500 12px system-ui,-apple-system,sans-serif; display:none; }
     </style><div class="bar">
       <button data-a="dl" aria-label="Скачать картинку (S)">${svg('<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/>')}</button>
       <button data-a="open" aria-label="Открыть в новой вкладке (O)">${svg('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>')}</button>
       <button data-a="copy" aria-label="Копировать ссылку (C)">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
-      <button data-a="off" aria-label="Не увеличивать на этом сайте">${svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>')}</button>
+      <button data-a="off" aria-label="Отключить на этом сайте">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
     </div><div class="t"></div>`;
   mgTr(tools);
   const tip = tools.querySelector('.t');
@@ -219,6 +222,7 @@
     const parent = fs && !/^(VIDEO|IMG)$/.test(fs.tagName) ? fs : document.documentElement;
     if (host.parentNode !== parent) parent.append(host, bar);
     Object.assign(host.style, { display: 'block', left: `${x}px`, top: `${y}px` });
+    tools.querySelector('.bar').style.display = '';
     tools.querySelector('.bar').className = r.width < 130 ? 'bar small' : 'bar';
     bar.style.display = r.width < 60 ? 'none' : 'block'; // на совсем маленькой картинке — только клавиши
     bar.style.left = `${Math.max(2, r.left + 6)}px`;
@@ -262,7 +266,7 @@
     tip.textContent = text;
     tip.style.display = 'block';
     clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => { saying = false; tip.style.display = 'none'; }, ms);
+    tipTimer = setTimeout(() => { saying = false; tip.style.display = 'none'; if (!active()) hide(); }, ms);
   }
   const fail = (e) => say(/context invalidated/i.test(e.message) ? mgT('Расширение обновлено — перезагрузите страницу') : mgT`Ошибка: ${e.message}`);
   async function act(a) {
@@ -282,6 +286,8 @@
         await navigator.clipboard.writeText(s.url);
         say(mgT('Ссылка скопирована'));
       } else if (a === 'off') {
+        say(mgT('Отключено на этом сайте. Вернуть можно в настройках расширения'), 4000);
+        host.style.display = tools.querySelector('.bar').style.display = 'none';
         const { zoom } = await chrome.storage.local.get('zoom');
         const z = mgMerge('zoom', zoom);
         await chrome.storage.local.set({ zoom: { ...z, hosts: [...new Set([...z.hosts, site.replace(/^www\./, '')])] } });
