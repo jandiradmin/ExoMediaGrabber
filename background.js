@@ -322,6 +322,20 @@ function downloadPath(tab, url, name) {
   return `${sanitize(tab?.title)}/${name}`;
 }
 
+// Имя для картинки из zoom.js: подпись, а если её нет — имя файла. Расширение — из адреса или по типу ответа сервера
+const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/gif': 'gif', 'image/bmp': 'bmp' };
+async function imageName(url, caption) {
+  let file = '';
+  try { if (/^http/.test(url)) file = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || ''); } catch { /* noop */ }
+  let ext = /\.(jpe?g|png|webp|avif|gif|bmp)$/i.exec(file)?.[1].toLowerCase();
+  if (!ext) {
+    const data = /^data:(image\/[a-z]+)/i.exec(url)?.[1];
+    const type = data || await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.headers.get('content-type'), () => '');
+    ext = IMAGE_EXT[(type || '').split(';')[0].trim().toLowerCase()] || 'jpg';
+  }
+  return `${sanitize(caption || file.replace(/\.\w{2,5}$/, '') || 'image', 90)}.${ext}`;
+}
+
 // Offscreen-документ: там склеиваются дорожки и создаётся blob-ссылка.
 async function ensureOffscreen() {
   const have = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
@@ -387,6 +401,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'native-call') { nativeCall(msg.call).then(reply); return true; }
   if (msg?.type === 'download-merged') {
     downloadMerged(sender.tab, msg).then(reply, (e) => reply({ ok: false, error: e.message }));
+    return true;
+  }
+  if (msg?.type === 'download-image') {
+    imageName(msg.url, msg.name)
+      .then((name) => { const path = `${sanitize(sender.tab?.title)}/${name}`; return chrome.downloads.download({ url: msg.url, filename: path, conflictAction: 'uniquify', saveAs: false }).then(() => reply({ ok: true, path })); })
+      .catch((e) => reply({ ok: false, error: e.message }));
     return true;
   }
   if (msg?.type !== 'download') return;

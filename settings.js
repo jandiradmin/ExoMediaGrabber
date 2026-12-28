@@ -16,6 +16,9 @@ var MG_DEFAULTS = {
   pip: { replace: true, auto: true, keepAwake: true, sizeWheel: 'Shift' }, // sizeWheel: с какой клавишей колесо меняет размер окна ('' — никогда)
   ytdlp: { dir: '' }, // папка для yt-dlp и дубляжа ('' — «Загрузки»)
   downloads: { parallel: 3, delay: 0 }, // очередь на странице результатов: файлов одновременно, пауза между ними (с) // окно расширения вместо картинки в картинке сайтов и браузера
+  // Увеличение картинок при наведении: key — только с этой клавишей ('' — сразу), hosts — сайты, где выключено.
+  // На YouTube превью при наведении и так проигрывается
+  zoom: { on: true, delay: 300, key: '', hosts: ['youtube.com'] },
   // Правая кнопка и копирование: hosts — сайты, где правая кнопка разрешена всегда
   unlock: { hosts: [], cleanCopy: true, plainCopy: false, overlays: true },
 };

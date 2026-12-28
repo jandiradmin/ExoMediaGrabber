@@ -35,7 +35,7 @@ output { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums;
 footer { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
 .hosts { display: flex; flex-wrap: wrap; gap: 6px; }
 .hosts:empty::before { content: attr(data-empty); color: var(--muted); }
-#addHost { justify-content: flex-start; gap: 8px; }
-#host { flex: 1; max-width: 280px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }
+.addHost { justify-content: flex-start; gap: 8px; }
+.addHost input { flex: 1; max-width: 280px; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }
 .about { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
 [hidden] { display: none !important; }

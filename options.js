@@ -43,27 +43,34 @@ function render() {
   renderHosts();
 }
 
-// ---- сайты, где правая кнопка разрешена всегда
+// ---- списки сайтов: где правая кнопка разрешена всегда и где картинки не увеличиваются
+const HOSTS = { unlock: ['#hosts', '#addHost'], zoom: ['#zoomHosts', '#addZoomHost'] };
 function renderHosts() {
-  $('#hosts').replaceChildren(...cfg.unlock.hosts.map((h) => {
-    const b = document.createElement('button');
-    b.className = 'key';
-    b.textContent = h;
-    b.ariaLabel = b.title = mgT`Убрать ${h}`;
-    b.onclick = () => { cfg.unlock.hosts = cfg.unlock.hosts.filter((x) => x !== h); save('unlock'); renderHosts(); };
-    return b;
-  }));
+  for (const [sec, [list]] of Object.entries(HOSTS)) {
+    $(list).replaceChildren(...cfg[sec].hosts.map((h) => {
+      const b = document.createElement('button');
+      b.className = 'key';
+      b.textContent = h;
+      b.ariaLabel = b.title = mgT`Убрать ${h}`;
+      b.onclick = () => { cfg[sec].hosts = cfg[sec].hosts.filter((x) => x !== h); save(sec); renderHosts(); };
+      return b;
+    }));
+  }
 }
-$('#addHost').onsubmit = (e) => {
-  e.preventDefault();
-  let h = $('#host').value.trim().toLowerCase();
-  try { h = new URL(/^[a-z]+:/.test(h) ? h : `https://${h}`).hostname; } catch { h = ''; }
-  if (!h) return;
-  if (!cfg.unlock.hosts.includes(h)) cfg.unlock.hosts = [...cfg.unlock.hosts, h];
-  $('#host').value = '';
-  save('unlock');
-  renderHosts();
-};
+for (const [sec, [, form]] of Object.entries(HOSTS)) {
+  $(form).onsubmit = (e) => {
+    e.preventDefault();
+    const input = $(`${form} input`);
+    let h = input.value.trim().toLowerCase();
+    try { h = new URL(/^[a-z]+:/.test(h) ? h : `https://${h}`).hostname; } catch { h = ''; }
+    if (sec === 'zoom') h = h.replace(/^www\./, ''); // действует и на поддомены
+    if (!h) return;
+    if (!cfg[sec].hosts.includes(h)) cfg[sec].hosts = [...cfg[sec].hosts, h];
+    input.value = '';
+    save(sec);
+    renderHosts();
+  };
+}
 
 document.addEventListener('input', (e) => {
   const el = e.target;
@@ -215,7 +222,7 @@ $('#chooseDir').onclick = async () => {
 $('#openDir').onclick = async () => dirHint(await nativeCall({ action: 'open', path: cfg.ytdlp.dir || '~/Downloads' }));
 
 // ---- язык: страницы расширения берут его из localStorage, остальные — из storage (см. i18n.js)
-$('#hosts').dataset.empty = mgT('Пока нет');
+for (const [list] of Object.values(HOSTS)) $(list).dataset.empty = mgT('Пока нет');
 $('#lang').append(new Option(mgT('Как в браузере'), ''), ...Object.entries(mgLang.LANGS).map(([k, name]) => new Option(name, k)));
 $('#lang').value = localStorage.getItem('mgLang') || '';
 $('#lang').onchange = async (e) => {

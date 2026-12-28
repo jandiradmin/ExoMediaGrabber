@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ExoMediaGrabber",
-  "version": "1.24.2",
+  "version": "1.25.0",
   "default_locale": "en",
   "description": "__MSG_description__",
   "permissions": [
@@ -34,7 +34,8 @@
         "combo.js",
         "player.js",
         "pip.js",
-        "overlay.js"
+        "overlay.js",
+        "zoom.js"
       ],
       "all_frames": true,
       "match_about_blank": true,

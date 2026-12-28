@@ -73,7 +73,11 @@
   "Управление скоростью": "Speed control",
   "Клавиши, шаги, голос и всё остальное…": "Keys, steps, voice and everything else…",
   "Сейчас в ряд помещается: {0}": "Fits in a row now: {0}",
-  "{0}: у этого ролика такого пункта нет": "{0}: this video has no such menu item"
+  "{0}: у этого ролика такого пункта нет": "{0}: this video has no such menu item",
+  "Скачать картинку (S)": "Download image (S)",
+  "Открыть в новой вкладке (O)": "Open in a new tab (O)",
+  "Копировать ссылку (C)": "Copy link (C)",
+  "Не увеличивать на этом сайте": "Don't enlarge on this site"
  },
  "p": {
   "Коротко": "In short",
@@ -407,6 +411,21 @@
   "Кнопок, меню и настроек. Язык вывода по видео выбирается ниже, в разделе «Текст и вывод»": "For buttons, menus and settings. The summary language is set below, under “Text and summary”",
   "Язык вывода": "Summary language",
   "Видео может быть на любом языке: Claude читает оригинал, а пишет на выбранном. Исходный текст не переводится": "The video can be in any language: Claude reads the original and writes in the one you pick. The source text is not translated",
-  "Как у интерфейса": "Same as interface"
+  "Как у интерфейса": "Same as interface",
+  "Увеличение картинок": "Image zoom",
+  "Показывать большую картинку при наведении": "Show the large image on hover",
+  "Наведите мышь на миниатюру: рядом появится картинка в лучшем качестве, какое найдётся. На миниатюре — кнопки «скачать», «открыть», «копировать ссылку». Клавиши: S — скачать, O — открыть, C — копировать ссылку, Esc — закрыть": "Point at a thumbnail: the best version that can be found appears next to it. The thumbnail gets buttons to download, open and copy the link. Keys: S to download, O to open, C to copy the link, Esc to close",
+  "Когда показывать": "When to show",
+  "Сразу при наведении": "On hover",
+  "Если держать ⇧ Shift": "While holding ⇧ Shift",
+  "Если держать Alt / ⌥": "While holding Alt / ⌥",
+  "Если держать Ctrl": "While holding Ctrl",
+  "Задержка": "Delay",
+  "Без задержки": "No delay",
+  "0,15 с": "0.15 s",
+  "0,3 с": "0.3 s",
+  "0,6 с": "0.6 s",
+  "Не увеличивать на сайтах": "Don't enlarge on these sites",
+  "На YouTube выключено сразу: там превью само проигрывается при наведении": "Off on YouTube from the start: previews there already play on hover"
  }
 }
