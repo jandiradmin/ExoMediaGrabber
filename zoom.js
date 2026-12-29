@@ -1,5 +1,5 @@
 // Увеличение картинок: наведите мышь на миниатюру — рядом появится большая версия, если она есть.
-// На миниатюре — кнопки, те же действия с клавиатуры: S — скачать, O — открыть, C — копировать ссылку, Esc — закрыть.
+// На миниатюре — кнопки, те же действия с клавиатуры: S — скачать, O — открыть, C — копировать фото (Shift+C — ссылку), Esc — закрыть.
 (() => {
   if (window.__mgZoom) return;
   window.__mgZoom = true;
@@ -180,7 +180,7 @@
     </style><div class="bar">
       <button data-a="dl" aria-label="Скачать картинку (S)">${svg('<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14"/>')}</button>
       <button data-a="open" aria-label="Открыть в новой вкладке (O)">${svg('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>')}</button>
-      <button data-a="copy" aria-label="Копировать ссылку (C)">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
+      <button data-a="copy" aria-label="Копировать фото (C), ссылку (Shift+C)">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
       <button data-a="off" aria-label="Отключить на этом сайте">${svg('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
     </div><div class="t"></div>`;
   mgTr(tools);
@@ -280,6 +280,28 @@
     tipTimer = setTimeout(() => { saying = false; tip.style.display = 'none'; if (!active()) hide(); }, ms);
   }
   const fail = (e) => say(/context invalidated/i.test(e.message) ? mgT('Расширение обновлено — перезагрузите страницу') : mgT`Ошибка: ${e.message}`);
+  // Фото в буфер. Буфер принимает только PNG, поэтому перекодируем. Файл с чужого домена странице не отдадут — его берёт background
+  async function photoPng(url) {
+    let blob;
+    if (/^(blob|data):/.test(url)) blob = await (await fetch(url)).blob();
+    else {
+      const r = await chrome.runtime.sendMessage({ type: 'image-data', url });
+      if (!r?.ok) throw new Error(r?.error || 'no data');
+      blob = new Blob([Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))], { type: r.mime });
+    }
+    const bmp = await createImageBitmap(blob);
+    const cv = new OffscreenCanvas(bmp.width, bmp.height);
+    cv.getContext('2d').drawImage(bmp, 0, 0);
+    bmp.close();
+    return cv.convertToBlob({ type: 'image/png' });
+  }
+  async function copyLink(url) {
+    try { await navigator.clipboard.writeText(url); } catch { // страница по http или фрейм без доступа к буферу
+      const put = (e) => { e.clipboardData.setData('text/plain', url); e.preventDefault(); e.stopImmediatePropagation(); };
+      addEventListener('copy', put, true);
+      try { if (!document.execCommand('copy')) throw new Error('clipboard'); } finally { removeEventListener('copy', put, true); }
+    }
+  }
   async function act(a) {
     const s = shown;
     if (!s) return;
@@ -294,7 +316,18 @@
       } else if (a === 'open') {
         Object.assign(document.createElement('a'), { href: s.url, target: '_blank', rel: 'noopener' }).click();
       } else if (a === 'copy') {
-        await navigator.clipboard.writeText(s.url);
+        say(mgT('Копирую фото…'), 30000);
+        try {
+          // обещание вместо готового файла: запись начинается сразу, пока действует нажатие
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': photoPng(s.url) })]);
+          say(mgT('Фото скопировано'));
+        } catch (e) {
+          if (/context invalidated/i.test(e.message)) throw e;
+          await copyLink(s.url);
+          say(mgT('Фото скопировать не удалось, скопирована ссылка'), 4000);
+        }
+      } else if (a === 'link') {
+        await copyLink(s.url);
         say(mgT('Ссылка скопирована'));
       } else if (a === 'off') {
         say(mgT('Отключено на этом сайте. Вернуть можно в настройках расширения'), 4000);
@@ -305,6 +338,7 @@
       }
     } catch (e) { fail(e); }
   }
+  const linkKey = (e) => e.shiftKey && cfg.key !== 'Shift'; // Shift может быть занят показом картинки
   // нажатия по панели не должны доходить до ссылки под ней
   for (const type of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'auxclick']) {
     bar.addEventListener(type, (e) => { e.stopPropagation(); if (type !== 'click') e.preventDefault(); });
@@ -312,7 +346,7 @@
   tools.addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     e.preventDefault();
-    if (a) act(a);
+    if (a) act(a === 'copy' && linkKey(e) ? 'link' : a);
   });
   tools.addEventListener('mouseover', (e) => {
     if (saying) return;
@@ -331,10 +365,10 @@
     }
     if (e.code === 'Escape') { const c = cur; hide(); cur = c; e.preventDefault(); e.stopImmediatePropagation(); return; }
     const t = e.composedPath()[0];
-    if (e.ctrlKey || e.metaKey || (e.altKey && cfg.key !== 'Alt') || (e.shiftKey && cfg.key !== 'Shift')) return;
+    if (e.ctrlKey || e.metaKey || (e.altKey && cfg.key !== 'Alt') || (linkKey(e) && e.code !== 'KeyC')) return;
     if (t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName || '') || !KEYS[e.code]) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    act(KEYS[e.code]);
+    act(linkKey(e) ? 'link' : KEYS[e.code]);
   }, true);
 })();

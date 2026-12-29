@@ -336,6 +336,20 @@ async function imageName(url, caption) {
   return `${sanitize(caption || file.replace(/\.\w{2,5}$/, '') || 'image', 90)}.${ext}`;
 }
 
+// Файл картинки для копирования в буфер. Сообщение вмещает 64 МБ, base64 длиннее файла на треть
+async function imageData(url) {
+  if (!/^https?:/i.test(url)) throw new Error('bad url');
+  const r = await fetch(url, { credentials: 'include', signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const blob = await r.blob();
+  if (!/^image\/|octet-stream/i.test(blob.type)) throw new Error('not an image');
+  if (blob.size > 45e6) throw new Error('too big');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return { ok: true, mime: blob.type, data: btoa(bin) };
+}
+
 // Offscreen-документ: там склеиваются дорожки и создаётся blob-ссылка.
 async function ensureOffscreen() {
   const have = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] });
@@ -409,6 +423,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       .catch((e) => reply({ ok: false, error: e.message }));
     return true;
   }
+  if (msg?.type === 'image-data') { imageData(msg.url).then(reply, (e) => reply({ ok: false, error: e.message })); return true; }
   if (msg?.type !== 'download') return;
   const path = downloadPath(sender.tab, msg.url, msg.name);
   chrome.downloads.download({ url: msg.url, filename: path, conflictAction: 'uniquify', saveAs: false })
