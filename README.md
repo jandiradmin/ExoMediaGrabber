@@ -61,6 +61,7 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
 −10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on Playerjs sites such as filmix, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
+YouTube captions, when they are on in the player, move into the window with the video.
 The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 0 the video's own size, 1 +25 %, 2 +50 %, 3 +75 %, 4 the largest window the browser allows (half the screen); + / − or Shift + wheel resize in steps of 10 % of the video size (keys and the wheel modifier are set in the options).
 
 **Image zoom.** Point at a thumbnail and the best version that can be found appears next to it: Amazon, eBay, Etsy, AliExpress, Pinterest, X, Reddit, Wikipedia, Google Images and Shopify stores have their own rules, other sites use what the page itself offers.

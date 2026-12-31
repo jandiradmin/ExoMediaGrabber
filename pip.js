@@ -85,6 +85,10 @@
     .big { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:1; }
     .big svg { width:56px; height:56px; padding:14px; border-radius:50%; background:rgba(0,0,0,.5); display:none; }
     body.paused .big svg { display:block; }
+    .subs { position:fixed; left:4%; right:4%; bottom:4%; z-index:1; display:flex; flex-direction:column; align-items:center; gap:.1em; pointer-events:none;
+      font:500 clamp(13px, 4.6vw, 34px)/1.3 system-ui,-apple-system,sans-serif; text-align:center; transition:bottom .2s; }
+    body:not(.idle) .subs { bottom:74px; }
+    .subs span { padding:.05em .4em; border-radius:.2em; background:rgba(8,8,8,.75); white-space:pre-wrap; }
     @media (max-width: 300px) { .vol, .time { display:none; } }
     @media (max-width: 380px) { [data-a=back10], [data-a=fwd10] { display:none; } }`;
 
@@ -105,6 +109,7 @@
         <button data-a="speed" class="speed" title="Скорость. [ ] или Ctrl/⌥ + колесо — медленнее/быстрее, клик — обычная"></button>
       </div>
     </div>
+    <div class="subs"></div>
     <div class="osd"></div>`;
 
   // Щелчок колеса — один шаг; у трекпада событий много, копим путь (как в youtube-player.js)
@@ -177,6 +182,38 @@
     try { return fn(); } finally { parentNode.insertBefore(v, nextSibling); }
   }
 
+  // Титры YouTube рисует не видео, а сам плеер, отдельными блоками на странице. Пока видео в окне,
+  // повторяем их строки там, а на странице прячем. Включаются и переводятся титры как обычно, в плеере.
+  function mirrorSubs(player, box, off) {
+    const lines = () => [...player.querySelectorAll('.ytp-caption-window-container .caption-window')].flatMap((w) => {
+      const rows = [...w.querySelectorAll('.caption-visual-line')];
+      return (rows.length ? rows : [w]).map((x) => x.textContent.trim());
+    }).filter(Boolean);
+    let shown = '';
+    const draw = () => {
+      const now = lines(), key = now.join('\n');
+      if (key === shown) return;
+      shown = key;
+      box.replaceChildren(...now.map((t) => Object.assign(box.ownerDocument.createElement('span'), { textContent: t })));
+    };
+    const inner = new MutationObserver(draw);
+    let seen = null;
+    const attach = () => { // блок для титров плеер создаёт, только когда их включают
+      const c = player.querySelector('.ytp-caption-window-container');
+      if (c === seen) return;
+      inner.disconnect();
+      seen?.style.removeProperty('visibility');
+      seen = c;
+      c?.style.setProperty('visibility', 'hidden', 'important');
+      if (c) inner.observe(c, { childList: true, subtree: true, characterData: true });
+      draw();
+    };
+    const outer = new MutationObserver(attach);
+    outer.observe(player, { childList: true });
+    attach();
+    off.push(() => { outer.disconnect(); inner.disconnect(); seen?.style.removeProperty('visibility'); });
+  }
+
   async function openDoc(video) {
     if (win) closeWin(); // окно у страницы может быть только одно
     const ratio = video.videoWidth && video.videoHeight ? video.videoHeight / video.videoWidth : 9 / 16;
@@ -193,6 +230,7 @@
     d.body.innerHTML = HTML;
     mgTr(d.body, true);
     const wasPlaying = !video.paused;
+    const ytPlayer = video.closest('.html5-video-player');
     cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
     // pip-hook.js: пока видео здесь, плеер сайта не может поставить его на паузу (Playerjs на filmix и др.
     // останавливает ролик, когда его место на странице опустело). Пауза из окна идёт мимо этой защиты.
@@ -203,6 +241,7 @@
     if (wasPlaying) video.play().catch(() => {});
 
     const $ = (s) => d.querySelector(s);
+    if (ytPlayer) mirrorSubs(ytPlayer, $('.subs'), cur.off);
     const on = (t, type, fn, opt) => { t.addEventListener(type, fn, opt); cur.off.push(() => t.removeEventListener(type, fn, opt)); };
 
     let osdTimer;
