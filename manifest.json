@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ExoMediaGrabber",
-  "version": "1.26.0",
+  "version": "1.27.0",
   "default_locale": "en",
   "description": "__MSG_description__",
   "permissions": [
@@ -85,7 +85,8 @@
         "settings.js",
         "i18n.js",
         "youtube.js",
-        "yt-menu.js"
+        "yt-menu.js",
+        "yt-mini.js"
       ],
       "run_at": "document_start"
     },

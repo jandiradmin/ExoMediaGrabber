@@ -54,6 +54,7 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 - Wheel over the player changes the volume. Ctrl or Alt (⌥) + wheel changes the speed in 0.1 steps, from 0.1× to 4×.
   It is enough to point at the video: the browser does not have to be the active app.
 - Ctrl or Alt (⌥) + ↑ / ↓ changes the speed from the keyboard (here the browser must be active).
+- Scroll down to the comments and the playing video shrinks into a corner of the page; scroll back up and it returns to its place. The mini player has a close button and a button for real picture-in-picture. It can be turned off in the options.
 - The best available quality is switched on automatically; volume and speed are remembered for the next videos.
 
 Buttons, steps, keys, quality and the player are configured on the settings page.

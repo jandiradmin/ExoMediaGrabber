@@ -207,10 +207,11 @@
   });
   host.addEventListener('mouseleave', () => { if (!saying) tip.style.display = 'none'; });
 
+  const isMini = (v) => !!v.closest('[data-mg-mini]'); // мини-плеер YouTube (yt-mini.js): там свои кнопки
   function videoAt(x, y) {
     for (const v of document.querySelectorAll('video')) {
       const r = v.getBoundingClientRect();
-      if (r.width < 160 || r.height < 90 || !modeOf(v)) continue;
+      if (r.width < 160 || r.height < 90 || !modeOf(v) || isMini(v)) continue;
       const b = boxOf(v);
       if (b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return v;
     }
@@ -225,7 +226,7 @@
     pending = requestAnimationFrame(() => {
       pending = null;
       // видео внутри веб-компонента (shadow DOM) querySelectorAll не видит, но оно есть в пути события
-      const v = videoAt(e.clientX, e.clientY) || e.composedPath().find((n) => n.localName === 'video' && modeOf(n) && boxOf(n));
+      const v = videoAt(e.clientX, e.clientY) || e.composedPath().find((n) => n.localName === 'video' && modeOf(n) && !isMini(n) && boxOf(n));
       if (v) show(v);
       else if (current) { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 1200); }
     });

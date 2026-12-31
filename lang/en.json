@@ -2,6 +2,8 @@
  "c": {
   "Дубляж": "Dubbing",
   "Открыть в {0}": "Open in {0}",
+  "Картинка в картинке": "Picture in picture",
+  "Убрать мини-плеер": "Close mini player",
   "Копировать ссылку": "Copy link",
   "Ссылка скопирована": "Link copied",
   "Ошибка: {0}": "Error: {0}",
@@ -418,6 +420,8 @@
   "Как у интерфейса": "Same as interface",
   "Увеличение картинок": "Image zoom",
   "Показывать большую картинку при наведении": "Show the large image on hover",
+  "YouTube: мини-плеер при прокрутке": "YouTube: mini player when scrolling",
+  "Листаете комментарии — играющее видео остаётся в углу страницы. На нём есть крестик и кнопка «картинка в картинке»": "Scroll down to the comments and the playing video stays in the corner of the page. It has a close button and a picture-in-picture button",
   "Наведите мышь на миниатюру: рядом появится картинка в лучшем качестве, какое найдётся. На миниатюре — кнопки «скачать», «открыть», «копировать фото». Клавиши: S — скачать, O — открыть, C — копировать фото, Shift+C — ссылку, Esc — закрыть": "Point at a thumbnail: the best version that can be found appears next to it. The thumbnail gets buttons to download, open and copy the photo. Keys: S to download, O to open, C to copy the photo, Shift+C to copy the link, Esc to close",
   "Когда показывать": "When to show",
   "Сразу при наведении": "On hover",
