@@ -340,7 +340,10 @@
         if (!await mgPlayerReady(player, host.parentNode || undefined)) return;
         v.pause();
         const link = document.createElement('a');
-        link.href = player.href(url);
+        // Страницу (l.page) IINA открывает через yt-dlp, там название своё
+        const info = l.page || isIG ? null : mgTitle.page();
+        if (info && window !== top) Object.assign(info, await chrome.runtime.sendMessage({ type: 'page-title' }).catch(() => null));
+        link.href = player.href(url, info && mgTitle.make(url, info));
         link.click();
         say(mgT`Открываю в ${player.name}…`);
       } else if (a === 'copy') {

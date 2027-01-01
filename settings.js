@@ -26,7 +26,12 @@ var MG_MAC = /Mac/i.test(navigator.platform);
 // Программа для кнопки ▶: на Mac — IINA, на Windows — PotPlayer. null — в этой системе открывать нечем.
 var mgPlayer = (app) => {
   const id = app && app !== 'auto' ? app : MG_MAC ? 'iina' : /Win/i.test(navigator.platform) ? 'potplayer' : '';
-  if (id === 'iina') return { name: 'IINA', href: (url) => `iina://weblink?url=${encodeURIComponent(url)}` };
+  // Название IINA по ссылке не принимает, поэтому с ним отправляем плейлист из одной записи прямо в адресе (hex:// — протокол mpv)
+  if (id === 'iina') return { name: 'IINA', href: (url, title) => {
+    const list = title && /^https?:/.test(url) && `#EXTM3U\n#EXTINF:-1,${title}\n${url}\n`;
+    const hex = list && [...new TextEncoder().encode(list)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return `iina://weblink?url=${encodeURIComponent(hex ? `hex://${hex}` : url)}`;
+  } };
   // Без «//» после схемы: иначе Chromium разбирает https как имя узла и теряет двоеточие
   if (id === 'potplayer') return { name: 'PotPlayer', site: 'https://potplayer.tv/', href: (url) => `potplayer:${url}` };
   return null;

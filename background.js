@@ -392,6 +392,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target === 'offscreen') return; // это сообщения для offscreen.js
   if (msg?.type === 'ig-prog') { igAddProgressive(sender.tab?.id, msg.urls).then(() => reply({ ok: true })); return true; }
   if (msg?.type === 'ig-resolve') { igResolve(sender.tab?.id, msg.duration).then(reply); return true; }
+  if (msg?.type === 'page-title' && sender.tab) { // название с верхней страницы для видео во фрейме
+    chrome.scripting.executeScript({ target: { tabId: sender.tab.id }, func: () => mgTitle.page() })
+      .then((r) => reply(r[0]?.result), () => reply({ title: sender.tab.title }));
+    return true;
+  }
   if (msg?.type === 'options') { chrome.runtime.openOptionsPage(); return; }
   if (msg?.type === 'focus-tab' && sender.tab) {
     chrome.tabs.update(sender.tab.id, { active: true }).catch(() => {});

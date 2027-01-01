@@ -142,6 +142,9 @@ async function scan() {
     return;
   }
 
+  // Название для плеера — с верхней страницы, даже если видео во фрейме
+  state.pageNames = (await chrome.scripting.executeScript({ target: { tabId }, func: mgTitle.page }).catch(() => []))[0]?.result;
+
   const map = new Map();
   const merge = (it) => {
     const prev = map.get(it.url);
@@ -382,7 +385,7 @@ let player = mgPlayer();
 async function openInPlayer(url) {
   if (!await mgPlayerReady(player)) return;
   const a = document.createElement('a');
-  a.href = player.href(url);
+  a.href = player.href(url, mgTitle.make(url, state.pageNames || { title: state.pageTitle }));
   a.click();
   toast(mgT`Открываю в ${player.name}… Если ничего не произошло, проверьте, установлен ли ${player.name}.`);
 }

@@ -39,7 +39,7 @@ The extension as a whole has not been tested on Windows and Linux yet; please re
 **Files from a page.** Click the extension icon. A tab opens with everything found on the page: filter by type, size or name,
 select, and save to Downloads or to any folder (3 files at a time by default; set fewer, or a pause between files, if a site blocks bulk downloads). The **links only, no thumbnails** checkbox shows everything as a plain list of links without previews;
 the **🔗 Links** chip adds all other links of the page (copy only, not downloaded).
-**▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another.
+**▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another. IINA also gets a proper title with a single video (`Show S01E01` instead of `s01e01_1080.mp4`), which makes subtitle search easier.
 The tab remembers its filters: chips, search text, sizes, sorting and view.
 
 ![Results page](docs/results-en.jpg)
@@ -61,7 +61,8 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
 −10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on Playerjs sites such as filmix, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
-YouTube captions, when they are on in the player, move into the window with the video.
+If a video file has several audio tracks, a ♪ 1/3 button (or the A key) switches between them; Chrome and Vivaldi expose the tracks only with the `chrome://flags/#enable-experimental-web-platform-features` flag on.
+YouTube captions, when they are on in the player, move into the window with the video and scale with it; C turns them on and off. The speed also has a slider from 0.25× to 4× (in a narrow window, point at the speed number).
 The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 0 the video's own size, 1 +25 %, 2 +50 %, 3 +75 %, 4 the largest window the browser allows (half the screen); + / − or Shift + wheel resize in steps of 10 % of the video size (keys and the wheel modifier are set in the options).
 
 **Image zoom.** Point at a thumbnail and the best version that can be found appears next to it: Amazon, eBay, Etsy, AliExpress, Pinterest, X, Reddit, Wikipedia, Google Images and Shopify stores have their own rules, other sites use what the page itself offers.

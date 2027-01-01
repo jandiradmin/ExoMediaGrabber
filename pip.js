@@ -68,6 +68,7 @@
       transition:opacity .2s; z-index:2; }
     body.idle .ctl, body.idle .top { opacity:0; }
     body.idle { cursor:none; }
+    video::-webkit-media-controls { display:none !important; } /* штатные кнопки браузера под нашими */
     .row { display:flex; align-items:center; gap:6px; }
     .grow { flex:1; }
     button { all:unset; box-sizing:border-box; height:28px; min-width:28px; padding:0 5px; display:grid; place-items:center; border-radius:6px; cursor:pointer; color:#fff; }
@@ -77,20 +78,32 @@
     .seek { width:100%; display:block; margin-bottom:6px; }
     .vol { width:70px; }
     .time { font-variant-numeric:tabular-nums; opacity:.9; white-space:nowrap; }
-    .speed { font-variant-numeric:tabular-nums; font-weight:600; }
+    .speed { font-variant-numeric:tabular-nums; font-weight:600; min-width:46px; } /* ширина постоянная: ползунок не должен ездить под мышью */
+    /* ползунок скорости: в широком окне — в ряду, в узком — над числом при наведении */
+    .sp { position:relative; display:flex; align-items:center; gap:4px; }
+    .sp[hidden] { display:none; }
+    .rate { width:84px; }
+    @media (max-width: 579px) {
+      .pop { position:absolute; right:0; bottom:100%; padding:7px 10px; border-radius:8px; background:rgba(20,20,26,.92); display:none; }
+      .sp:is(:hover, :focus-within) .pop { display:block; }
+      .rate { width:min(150px, 60vw); display:block; }
+    }
     .top { position:fixed; top:6px; right:6px; z-index:2; transition:opacity .2s; }
     .top button { background:rgba(0,0,0,.45); }
     .osd { position:fixed; top:14%; left:50%; transform:translateX(-50%); padding:7px 14px; border-radius:8px; background:rgba(0,0,0,.65);
-      font:600 18px/1.2 system-ui,sans-serif; display:none; z-index:3; pointer-events:none; }
+      font:600 clamp(12px, 4.5vw, 18px)/1.2 system-ui,sans-serif; white-space:nowrap; display:none; z-index:3; pointer-events:none; }
     .big { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:1; }
     .big svg { width:56px; height:56px; padding:14px; border-radius:50%; background:rgba(0,0,0,.5); display:none; }
     body.paused .big svg { display:block; }
     .subs { position:fixed; left:4%; right:4%; bottom:4%; z-index:1; display:flex; flex-direction:column; align-items:center; gap:.1em; pointer-events:none;
-      font:500 clamp(13px, 4.6vw, 34px)/1.3 system-ui,-apple-system,sans-serif; text-align:center; transition:bottom .2s; }
+      font:500 clamp(9px, 2.7vw, 30px)/1.3 system-ui,-apple-system,sans-serif; text-align:center; transition:bottom .2s; }
     body:not(.idle) .subs { bottom:74px; }
     .subs span { padding:.05em .4em; border-radius:.2em; background:rgba(8,8,8,.75); white-space:pre-wrap; }
-    @media (max-width: 300px) { .vol, .time { display:none; } }
-    @media (max-width: 380px) { [data-a=back10], [data-a=fwd10] { display:none; } }`;
+    /* В узком окне ряд кнопок должен помещаться и с сериями, и с озвучкой */
+    @media (max-width: 490px) { body:has([data-a=audio]:not([hidden])) .vol { display:none; } }
+    @media (max-width: 440px) { .vol { display:none; } }
+    @media (max-width: 410px) { [data-a=back10], [data-a=fwd10] { display:none; } }
+    @media (max-width: 340px) { .time { display:none; } }`;
 
   const HTML = `
     <div class="big">${svg(ICON.play)}</div>
@@ -106,7 +119,9 @@
         <span class="time"></span><span class="grow"></span>
         <button data-a="mute" title="Без звука (M). Колесо мыши над окном — громкость"></button>
         <input class="vol" type="range" min="0" max="100" aria-label="Громкость">
-        <button data-a="speed" class="speed" title="Скорость. [ ] или Ctrl/⌥ + колесо — медленнее/быстрее, клик — обычная"></button>
+        <button data-a="audio" class="speed" title="Озвучка: следующая звуковая дорожка (A)" hidden></button>
+        <span class="sp"><span class="pop"><input class="rate" type="range" min="-200" max="200" step="1" aria-label="Скорость"></span>
+        <button data-a="speed" class="speed" title="Скорость. [ ] или Ctrl/⌥ + колесо — медленнее/быстрее, клик — обычная"></button></span>
       </div>
     </div>
     <div class="subs"></div>
@@ -186,6 +201,7 @@
   // повторяем их строки там, а на странице прячем. Включаются и переводятся титры как обычно, в плеере.
   function mirrorSubs(player, box, off) {
     const lines = () => [...player.querySelectorAll('.ytp-caption-window-container .caption-window')].flatMap((w) => {
+      if (w.querySelector('svg')) return []; // подсказка YouTube «нажмите ⚙ для настройки», не титры
       const rows = [...w.querySelectorAll('.caption-visual-line')];
       return (rows.length ? rows : [w]).map((x) => x.textContent.trim());
     }).filter(Boolean);
@@ -260,12 +276,16 @@
       $('[data-a=mute]').innerHTML = svg(video.muted || !video.volume ? ICON.mute : ICON.vol);
       $('.vol').value = video.muted ? 0 : heldVol ?? shownVolume(video);
       $('[data-a=speed]').textContent = rateText(video.playbackRate);
+      if (!rating) $('.rate').value = Math.round(Math.log2(video.playbackRate) * 100);
       const live = !Number.isFinite(video.duration);
       $('.seek').hidden = live;
       if (!live && !seeking) $('.seek').value = video.duration ? Math.round((video.currentTime / video.duration) * 1000) : 0;
+      const at = video.audioTracks;
+      $('[data-a=audio]').hidden = !(at?.length > 1);
+      if (at?.length > 1) $('[data-a=audio]').textContent = `♪ ${[...at].findIndex((t) => t.enabled) + 1}/${at.length}`;
       $('.time').textContent = live ? mgT('эфир') : `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
     };
-    let seeking = false;
+    let seeking = false, rating = false;
     // События самого видео: сайт может заменить видео новым (adopt ниже), тогда вешаем их на новое
     const videoOn = [];
     const onVideo = (type, fn) => { videoOn.push([type, fn]); video.addEventListener(type, fn); };
@@ -392,6 +412,7 @@
       else if (a === 'back10') jump(-10);
       else if (a === 'fwd10') jump(10);
       else if (a === 'prev' || a === 'next') go(a);
+      else if (a === 'audio') nextAudio();
       else if (a === 'mute') { setMuted(!video.muted); if (!video.muted && !video.volume) setVol(cfg.volStep / 100); tellSite({ muted: video.muted, volume: Math.round(video.volume * 100) }); }
       else if (a === 'speed') setRate(1);
       else if (a === 'back') { msg({ type: 'focus-tab' }); w.close(); }
@@ -403,6 +424,55 @@
     });
     on($('.seek'), 'change', () => { seeking = false; });
     on($('.vol'), 'input', () => setVolume(Number($('.vol').value)));
+
+    // Ползунок: слева 0,25×, посередине 1×, справа 4× — каждое удвоение занимает одинаковую длину
+    on($('.rate'), 'input', () => {
+      rating = true;
+      const v = Number($('.rate').value);
+      setRate(Math.abs(v) < 8 ? 1 : Math.round(2 ** (v / 100) * 20) / 20);
+    });
+    on($('.rate'), 'change', () => { rating = false; render(); });
+
+    // Титры: на YouTube — кнопкой плеера, на других сайтах — дорожкой самого видео
+    let offTrack = null;
+    const toggleSubs = () => {
+      if (isYT) {
+        const b = ytPlayer?.querySelector('.ytp-subtitles-button');
+        const was = b?.getAttribute('aria-pressed');
+        b?.click();
+        const now = b?.getAttribute('aria-pressed');
+        osd(!b || now === was ? mgT('У этого видео нет титров') : now === 'true' ? mgT('Титры включены') : mgT('Титры выключены'));
+        return;
+      }
+      const tracks = [...video.textTracks].filter((t) => /^(subtitles|captions)$/.test(t.kind));
+      const on = tracks.find((t) => t.mode === 'showing');
+      const t = on || (tracks.includes(offTrack) ? offTrack : tracks[0]);
+      if (!t) { osd(mgT('У этого видео нет титров')); return; }
+      offTrack = t;
+      t.mode = on ? 'hidden' : 'showing';
+      osd(on ? mgT('Титры выключены') : mgT('Титры включены'));
+    };
+
+    // Звуковые дорожки файла. Браузер показывает их только с флагом Experimental Web Platform features
+    let wantAudio = -1;
+    const setAudio = (n) => {
+      const at = [...(video.audioTracks || [])];
+      if (!at[n]) return;
+      at.forEach((t, i) => { if (i !== n) t.enabled = false; });
+      at[n].enabled = true;
+    };
+    const nextAudio = () => {
+      const at = [...(video.audioTracks || [])];
+      if (at.length < 2) { osd(mgT('Другой озвучки нет')); return; }
+      wantAudio = (at.findIndex((t) => t.enabled) + 1) % at.length;
+      setAudio(wantAudio);
+      const t = at[wantAudio];
+      const label = /^(sound|audio)?\s*handler$|^$/i.test(t.label || '') ? '' : t.label;
+      osd(`♪ ${wantAudio + 1}/${at.length} ${[label, t.language !== 'und' && t.language].filter(Boolean).join(' · ')}`, 1800);
+      render();
+    };
+    // Следующая серия в том же окне — с той же озвучкой
+    onVideo('loadedmetadata', () => { if (wantAudio > 0) setAudio(wantAudio); render(); });
 
     let lastWheelAt = 0;
     on(d, 'wheel', (e) => {
@@ -433,6 +503,8 @@
       else if (combo === 'ArrowUp') stepVolume(1);
       else if (combo === 'ArrowDown') stepVolume(-1);
       else if (combo === 'KeyM') setMuted(!video.muted);
+      else if (combo === 'KeyC') toggleSubs();
+      else if (combo === 'KeyA') nextAudio();
       else if (combo === 'BracketRight') stepRate(1);
       else if (combo === 'BracketLeft') stepRate(-1);
       else if (/^(Digit|Numpad)[0-4]$/.test(combo)) scale(Number(combo.slice(-1)));
