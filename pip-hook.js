@@ -90,7 +90,7 @@
   }, true);
   window.addEventListener('mg-pip-closed', freeHome);
 
-  // Плееры Playerjs (filmix и многие кинотеатры): окно pip.js меняет громкость, скорость и серию их командами
+  // Плееры Playerjs (некоторые онлайн-стриминговые сервисы): окно pip.js меняет громкость, скорость и серию их командами
   // (player.api(...)), тогда плеер сайта знает о переменах и не возвращает своё. Экземпляры Playerjs лежат
   // в window.pljssglobal; если его нет — ищем глобальные объекты с api() и конструктором Playerjs.
   const pjs = () => {
@@ -132,7 +132,7 @@
     } catch {}
   });
 
-  // Alt/⌥ + P. Ловим здесь, с document_start на window: плееры (Prime Video и др.) сами перехватывают клавиши.
+  // Alt/⌥ + P. Ловим здесь, с document_start на window: некоторые плееры сами перехватывают клавиши.
   window.addEventListener('keydown', (e) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyP') return;
     const t = e.composedPath()[0];

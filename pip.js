@@ -248,7 +248,7 @@
     const wasPlaying = !video.paused;
     const ytPlayer = video.closest('.html5-video-player');
     cur = { video, parent: video.parentNode, next: video.nextSibling, off: [] };
-    // pip-hook.js: пока видео здесь, плеер сайта не может поставить его на паузу (Playerjs на filmix и др.
+    // pip-hook.js: пока видео здесь, плеер сайта не может поставить его на паузу (Playerjs и др.
     // останавливает ролик, когда его место на странице опустело). Пауза из окна идёт мимо этой защиты.
     video.setAttribute('data-mg-in-pip', '');
     cur.off.push(() => video.removeAttribute('data-mg-in-pip'));
@@ -327,7 +327,7 @@
     }
     // На YouTube громкость и скорость держит сам плеер: меняем их и через него (youtube-player.js),
     // иначе он вернёт свои при следующем ролике, рекламе или смене качества
-    // Плееры Playerjs (filmix и др.) — так же, их командами (pip-hook.js в мире страницы)
+    // Плееры Playerjs — так же, их командами (pip-hook.js в мире страницы)
     const tellSite = (part) => {
       document.dispatchEvent(new CustomEvent('mg-yt-sound', { detail: JSON.stringify(part) }));
       document.dispatchEvent(new CustomEvent('mg-pjs', { detail: JSON.stringify(part) }));
@@ -639,7 +639,7 @@
       if (same) return { ok: true };
     }
     try {
-      // Видео с защитой (DRM: Prime Video, Netflix и т. п.) в своё окно переносить не пробуем — защищённый
+      // Видео с защитой (DRM) в своё окно переносить не пробуем — защищённый
       // поток может не пережить переезд; обычная картинка в картинке браузера с ним работает
       if (canDoc() && !video.mediaKeys) await openDoc(video);
       else await nativePip(video);

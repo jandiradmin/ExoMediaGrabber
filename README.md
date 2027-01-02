@@ -41,7 +41,7 @@ select, and save to Downloads or to any folder (3 files at a time by default; se
 the **🔗 Links** chip adds all other links of the page (copy only, not downloaded).
 **▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another. IINA also gets a proper title with a single video (`Show S01E01` instead of `s01e01_1080.mp4`), which makes subtitle search easier.
 
-**📺 All episodes** appears when the page has a Playerjs player with a list of episodes (many online cinemas). Such a player keeps the links to itself until you start an episode. The button goes through the list with the player's own commands, collects the links and selects them, so a whole season can be opened as a playlist or downloaded. Press ▶ on the page first if the player has not loaded yet, then ⟳ Rescan. The links usually expire, often within a day. Players that stream through `blob:` have no direct links.
+**📺 All episodes** appears when the page's player has a list of episodes (some online streaming services). Such a player keeps the links to itself until you start an episode. The button goes through the list with the player's own commands, collects the links and selects them, so a whole season can be opened as a playlist or downloaded. Press ▶ on the page first if the player has not loaded yet, then ⟳ Rescan. The links usually expire, often within a day. Players that stream through `blob:` have no direct links.
 
 The tab remembers its filters: chips, search text, sizes, sorting and view.
 
@@ -69,7 +69,7 @@ Buttons, steps, keys, quality and the player are configured on the settings page
 ![Picture-in-picture: speed slider and YouTube captions](docs/pip-en.jpg)
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
-−10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on Playerjs sites such as filmix, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
+−10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on some online streaming services, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
 If a video file has several audio tracks, a ♪ 1/3 button (or the A key) switches between them; Chrome and Vivaldi expose the tracks only with the `chrome://flags/#enable-experimental-web-platform-features` flag on.
 YouTube captions, when they are on in the player, move into the window with the video and scale with it; C turns them on and off. The speed also has a slider from 0.25× to 4× (in a narrow window, point at the speed number).
 The window position (also on a second display) and size are remembered. The screen doesn't sleep while a video plays in picture-in-picture. An embedded YouTube player on another site moves into the window as a whole (with YouTube's own controls) and continues from the same second. Keys in the window: space, ←/→ ±5 s, ↑/↓ volume, [ ] speed ±0.1, 0 the video's own size, 1 +25 %, 2 +50 %, 3 +75 %, 4 the largest window the browser allows (half the screen); + / − or Shift + wheel resize in steps of 10 % of the video size (keys and the wheel modifier are set in the options).
