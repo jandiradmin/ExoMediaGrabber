@@ -36,6 +36,8 @@ var mgTitle = (() => {
 
   const make = (url, p = {}) => {
     const u = fromUrl(url);
+    const n = /^s(\d{1,2})e(\d{1,4})$/i.exec(p.ep || ''); // номер серии из плеера, если в адресе его нет
+    if (!u.ep && n) u.ep = `S${n[1].padStart(2, '0')}E${n[2].padStart(2, '0')}`;
     const base = u.name || local(p.orig || '') || local(p.name || '') || local(p.title || '');
     return [base, u.ep].filter(Boolean).join(' ').replace(/[\r\n]+/g, ' ').slice(0, 150);
   };

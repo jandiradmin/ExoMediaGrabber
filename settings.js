@@ -9,7 +9,7 @@ var MG_DEFAULTS = {
     keysFaster: ['Ctrl+ArrowUp', 'Alt+ArrowUp'], keysSlower: ['Ctrl+ArrowDown', 'Alt+ArrowDown'], keysReset: [],
     keysBigger: ['Equal', 'Shift+Equal', 'NumpadAdd'], keysSmaller: ['Minus', 'NumpadSubtract'], // размер окна «картинка в картинке»
   },
-  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, sum: true, pip: true, copy: true, q: true },
+  buttons: { iina: true, dl: true, dla: true, dlv: true, ytdlp: true, dub: true, sum: true, pip: true, copy: true, name: true, q: true },
   player: { app: 'auto' }, // auto | iina | potplayer
   dub: { voice: 'silero:xenia', whisper: 'medium', original: 25 },
   ai: { model: 'claude-opus-5-6', lang: '' }, // вывод по субтитрам: модель (список — в ai.js) и язык ('' — как у интерфейса)

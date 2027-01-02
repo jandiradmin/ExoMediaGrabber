@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ExoMediaGrabber",
-  "version": "1.30.2",
+  "version": "1.31.0",
   "default_locale": "en",
   "description": "__MSG_description__",
   "permissions": [

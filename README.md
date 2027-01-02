@@ -49,7 +49,7 @@ The tab remembers its filters: chips, search text, sizes, sorting and view.
 
 ![All episodes from the player, selected in one click (demo series)](docs/episodes-en.jpg)
 
-**Buttons on videos.** Hover over a video. The panel in its corner can open the video in a player, download it, and copy its link.
+**Buttons on videos.** Hover over a video. The panel in its corner can open the video in a player, download it, and copy its link or its title with the episode number (`Show S01E01`, handy for finding subtitles).
 On Windows the first click on ▶ asks whether PotPlayer is installed and links to its site.
 On Instagram it saves the clip with sound (video and audio are joined in the browser, without re-encoding) or without it.
 

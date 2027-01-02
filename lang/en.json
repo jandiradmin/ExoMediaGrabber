@@ -89,7 +89,10 @@
   "Фото скопировано": "Photo copied",
   "Фото скопировать не удалось, скопирована ссылка": "Couldn’t copy the photo, copied the link instead",
   "Отключить на этом сайте": "Turn off on this site",
-  "Отключено на этом сайте. Вернуть можно в настройках расширения": "Turned off on this site. You can bring it back in the extension options"
+  "Отключено на этом сайте. Вернуть можно в настройках расширения": "Turned off on this site. You can bring it back in the extension options",
+  "Копировать название с номером серии": "Copy title with episode number",
+  "Скопировано: {0}": "Copied: {0}",
+  "Название не нашлось": "No title found"
  },
  "p": {
   "Коротко": "In short",

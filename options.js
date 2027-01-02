@@ -4,7 +4,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const cfg = {};
 const BUTTONS = {
   iina: mgT('Открыть в плеере'), dl: mgT('Скачать (прямая ссылка)'), dla: mgT('Instagram: скачать со звуком'), dlv: mgT('Instagram: скачать без звука'),
-  ytdlp: mgT('Скачать через yt-dlp'), dub: mgT('Дубляж'), sum: mgT('Текст и вывод (по субтитрам)'), pip: mgT('Картинка в картинке (Alt/⌥+P)'), copy: mgT('Копировать ссылку'), q: mgT('Качество видео (1080p)'),
+  ytdlp: mgT('Скачать через yt-dlp'), dub: mgT('Дубляж'), sum: mgT('Текст и вывод (по субтитрам)'), pip: mgT('Картинка в картинке (Alt/⌥+P)'), copy: mgT('Копировать ссылку'), name: mgT('Копировать название с номером серии'), q: mgT('Качество видео (1080p)'),
 };
 const MODS = MG_MAC ? { Ctrl: 'Ctrl', Alt: '⌥ Option', Shift: '⇧ Shift' } : { Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift' };
 const MAC_ONLY = ['ytdlp', 'dub'];

@@ -43,6 +43,7 @@
       <button data-a="sum" aria-label="Текст и вывод: субтитры видео одним текстом и краткий вывод">${svg('<path d="M4 5h16M4 10h16M4 15h9M4 20h6"/><path d="M18 14l1.2 2.8L22 18l-2.8 1.2L18 22l-1.2-2.8L14 18l2.8-1.2z" fill="currentColor" stroke="none"/>')}</button>
       <button data-a="pip" aria-label="Картинка в картинке (Alt/⌥+P)">${svg('<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/>')}</button>
       <button data-a="copy" aria-label="Копировать ссылку">${svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"/>')}</button>
+      <button data-a="name" aria-label="Копировать название с номером серии">${svg('<path d="M5 8V5h14v3M12 5v14M9 19h6"/>')}</button>
       <span class="q"></span>
     </div>
     <div class="t"></div>`;
@@ -87,6 +88,28 @@
     if (!r?.ok) return null;
     const main = r.prog || r.video;
     return { main: main.url, name: main.name, ig: r };
+  }
+
+  // Название для плеера и для буфера: «Show S01E01»
+  async function titleFor(v, url) {
+    if (/(^|\.)(youtube(-nocookie)?\.com|youtu\.be)$/i.test(location.hostname)) {
+      const t = (pageOf(v) !== location.href && v.closest('ytd-video-preview')?.querySelector('#video-title')?.textContent) || document.title;
+      return t.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '').replace(/\s+/g, ' ').trim();
+    }
+    const info = mgTitle.page();
+    if (window !== top) Object.assign(info, await chrome.runtime.sendMessage({ type: 'page-title' }).catch(() => null));
+    // Номера серии нет в адресе файла — спрашиваем плеер Playerjs этого фрейма (pip-hook.js отвечает сразу)
+    document.dispatchEvent(new CustomEvent('mg-pjs-ask'));
+    try { info.ep = JSON.parse(document.documentElement.dataset.mgPjs).id; } catch {}
+    return mgTitle.make(url, info);
+  }
+
+  async function toClipboard(text) {
+    try { await navigator.clipboard.writeText(text); } catch { // страница по http или фрейм без доступа к буферу
+      const put = (e) => { e.clipboardData.setData('text/plain', text); e.preventDefault(); e.stopImmediatePropagation(); };
+      addEventListener('copy', put, true);
+      try { if (!document.execCommand('copy')) throw new Error('clipboard'); } finally { removeEventListener('copy', put, true); }
+    }
   }
 
   function mount() {
@@ -174,7 +197,7 @@
     q.textContent = v.videoHeight ? `${v.videoHeight}p` : '';
     const mode = modeOf(v);
     const only = { dl: 'direct', dla: 'ig', dlv: 'ig' }; // остальные кнопки есть для любого видео
-    const can = { iina: !!player, ytdlp: MG_MAC, dub: MG_MAC, pip: !!window.__mgPip }; // посредник yt-dlp пока есть только для macOS
+    const can = { iina: !!player, ytdlp: MG_MAC, dub: MG_MAC, pip: !!window.__mgPip, name: !isIG }; // посредник yt-dlp пока есть только для macOS
     let any = false;
     for (const b of root.querySelectorAll('button')) {
       const on = buttons[b.dataset.a] && can[b.dataset.a] !== false && (!only[b.dataset.a] || only[b.dataset.a] === mode);
@@ -330,6 +353,13 @@
       return;
     }
     try {
+      if (a === 'name') {
+        const t = await titleFor(v, srcOf(v));
+        if (!t) { say(mgT('Название не нашлось')); return; }
+        await toClipboard(t);
+        say(mgT`Скопировано: ${t.length > 60 ? `${t.slice(0, 60)}…` : t}`);
+        return;
+      }
       const l = await linksFor(v);
       if (!l) {
         say(isIG ? mgT('Ролик ещё не найден — дайте ему поиграть пару секунд') : mgT('У этого видео нет прямой ссылки (blob/стрим)'));
@@ -341,13 +371,11 @@
         v.pause();
         const link = document.createElement('a');
         // Страницу (l.page) IINA открывает через yt-dlp, там название своё
-        const info = l.page || isIG ? null : mgTitle.page();
-        if (info && window !== top) Object.assign(info, await chrome.runtime.sendMessage({ type: 'page-title' }).catch(() => null));
-        link.href = player.href(url, info && mgTitle.make(url, info));
+        link.href = player.href(url, l.page || isIG ? null : await titleFor(v, url));
         link.click();
         say(mgT`Открываю в ${player.name}…`);
       } else if (a === 'copy') {
-        await navigator.clipboard.writeText(url);
+        await toClipboard(url);
         say(mgT('Ссылка скопирована'));
       } else if (a === 'dl') {
         const r = await chrome.runtime.sendMessage({ type: 'download', url, name: l.name });
