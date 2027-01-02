@@ -255,6 +255,7 @@
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
+      if (!last) return; // мышь уже ушла со страницы
       const { x, y, path, on, over } = last;
       if (over) return; // мышь на нашей панели
       const t = on && active() ? thumbAt(x, y, path) : null;
