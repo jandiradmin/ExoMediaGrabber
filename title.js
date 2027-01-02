@@ -4,7 +4,7 @@
 var mgTitle = (() => {
   const EP = /(?:^|[^a-z0-9])s(\d{1,2})[ ._-]*e(\d{1,4})(?!\d)|(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?!\d)/i;
   // С этого слова в имени файла начинаются сведения о релизе, а не название
-  const STOP = /^((19|20)\d\d|\d{3,4}[pi]|4k|uhd|hdr\d*|jap|jpn|rus|ukr|eng|usa|kor|chn|fra|ger|ita|spa|tur|dub.*|sub(s|bed)?|multi|web.*|hd(tv|rip)?|b[dr]rip|bluray|dvd.*|[xh]\.?26[45]|hevc|avc|av1|aac|ac3|s\d{1,2}|season)$/i;
+  const STOP = /^((19|20)\d\d|\d{3,4}[pi]|4k|uhd|hdr\d*|jap|jpn|rus|ukr|eng|usa|kor|chn|fra|ger|ita|spa|tur|dub.*|sub(s|bed)?|multi|web.*|hd(tv|rip)?|b[dr]rip|bluray|dvd.*|[xh]\.?26[45]|hevc|avc|av1|aac|ac3|s\d{1,2}|season|lostfilm|newstudio|alexfilm|coldfilm|baibako|jaskier|hdrezka|amedia|kubik.*|anilib.*|anidub|nf\d*|amzn|dsnp)$/i;
   const words = (s) => s.split(/[\s._\-+()[\]]+/).filter(Boolean);
   const clean = (s) => {
     const w = words(s), n = w.findIndex((x, i) => i && STOP.test(x));

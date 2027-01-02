@@ -16,6 +16,7 @@ const DEFAULT_EXT = { image: 'jpg', video: 'mp4', audio: 'mp3', doc: 'bin', stre
 const KNOWN_EXT = new Set(('jpg jpeg jfif png gif webp avif svg bmp ico tif tiff heic mp4 webm mov m4v mkv avi ogv flv 3gp wmv ' +
   'mp3 wav ogg oga m4a aac flac opus weba mid midi pdf doc docx xls xlsx ppt pptx odt ods odp rtf txt csv epub ' +
   'zip rar 7z tar gz tgz bz2 apk exe dmg iso psd ai torrent m3u8 mpd').split(' '));
+const STREAM_URL = /\.(m3u8|mpd)(\?|#|$)/i;
 const MIME_EXT = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif',
   'image/svg+xml': 'svg', 'image/bmp': 'bmp', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico',
@@ -38,6 +39,7 @@ const state = {
   anchor: null,       // для shift-клика
   folderEdited: false,
   busy: false,
+  episodes: [],       // серии из плеера страницы (кнопка «Все серии»)
   pageTitle: '', pageUrl: '',
 };
 const cards = new Map(); // url -> element
@@ -145,7 +147,10 @@ async function scan() {
   // Название для плеера — с верхней страницы, даже если видео во фрейме
   state.pageNames = (await chrome.scripting.executeScript({ target: { tabId }, func: mgTitle.page }).catch(() => []))[0]?.result;
 
+  checkEpisodes();
+
   const map = new Map();
+  state.episodes.forEach((e) => map.set(e.url, { ...e })); // первыми и по порядку
   const merge = (it) => {
     const prev = map.get(it.url);
     if (!prev) { map.set(it.url, { ...it }); return; }
@@ -178,6 +183,32 @@ async function scan() {
   buildGrid();
   setStatus(state.items.length ? '' : mgT('На странице ничего не найдено. Прокрутите страницу (чтобы догрузился контент) и нажмите «Пересканировать».'));
 }
+
+// ---- серии из плеера Playerjs (подробности — в episodes.js)
+const askPlayer = (go) => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, world: 'MAIN', func: mgEpisodes, args: [go] })
+  .then((r) => r.map((x) => x.result).filter(Boolean), () => []);
+async function checkEpisodes() {
+  const url = state.pageUrl;
+  if (state.episodesOf !== url) { state.episodesOf = url; state.episodes = []; }
+  $('#episodes').hidden = !(await askPlayer(false)).length;
+}
+$('#episodes').onclick = async () => {
+  const b = $('#episodes');
+  b.disabled = true;
+  const res = await askPlayer(true);
+  b.disabled = false;
+  const rows = res.flatMap((r) => r.rows);
+  if (!rows.length) {
+    toast(res.some((r) => r.blob) ? mgT('Этот плеер показывает серии потоком, прямых ссылок нет') : mgT('Плеер не отдал список серий'), 5000);
+    return;
+  }
+  state.episodes = rows.map((r) => ({ url: r.url, kind: STREAM_URL.test(r.url) ? 'stream' : 'video', ep: r.title, alt: r.title,
+    ext: (/\.([a-z0-9]{1,5})(?:[?#]|$)/i.exec(r.url) || [])[1]?.toLowerCase() || '' }));
+  for (const t of new Set(state.episodes.map((e) => e.kind))) state.types.add(t);
+  state.selected = new Set(rows.map((r) => r.url));
+  await scan();
+  toast(mgT`Найдено серий: ${rows.length}. Они выбраны — можно открыть плейлистом или скачать`, 6000);
+};
 
 function renderHeader() {
   $('#pageTitle').textContent = state.pageTitle || state.pageUrl || mgT('Без названия');
@@ -246,7 +277,7 @@ function makeCard(it) {
     v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'none';
     v.src = it.url;
     // грузим метаданные только когда карточка видна
-    io.observe(card);
+    if (!it.ep) io.observe(card); // у серий превью нет: десятки запросов разом сайт может принять за робота
     v.onloadedmetadata = () => {
       if (!it.w && v.videoWidth) { it.w = v.videoWidth; it.h = v.videoHeight; updateMeta(it); }
     };
@@ -276,7 +307,7 @@ function makeCard(it) {
   urlLine.textContent = it.url.startsWith('data:') ? it.name : it.url;
   urlLine.title = it.alt || '';
   info.prepend(urlLine);
-  info.querySelector('.name').textContent = it.name;
+  info.querySelector('.name').textContent = it.ep || it.name;
   info.querySelector('.name').title = it.url.startsWith('data:') ? it.name : it.url;
 
   card.append(thumb, tick, badge, info);
@@ -288,7 +319,7 @@ function makeCard(it) {
 function updateMeta(it) {
   const card = cards.get(it.url);
   if (!card) return;
-  const parts = [];
+  const parts = it.ep ? [it.name] : [];
   card.classList.toggle('playing', !!it.inPlayer);
   if (it.inPlayer) parts.push(mgT('▶ в плеере'));
   if (it.w && it.h) parts.push(`${it.w}×${it.h}`);
@@ -456,7 +487,7 @@ function setView(v) {
   document.body.classList.toggle('list', v === 'list');
   $('#view').checked = v === 'list';
   $('#zoom').hidden = v === 'list';
-  if (v === 'grid') for (const c of cards.values()) if (c.querySelector('video[preload=none]')) io.observe(c);
+  if (v === 'grid') for (const c of cards.values()) if (c.querySelector('video[preload=none]') && !state.episodes.some((e) => e.url === c.dataset.url)) io.observe(c);
 }
 $('#view').onchange = (e) => { setView(e.target.checked ? 'list' : 'grid'); save(); };
 chrome.storage.local.get('overlay').then((r) => { $('#overlay').checked = r.overlay !== false; });
@@ -661,7 +692,10 @@ $('#playlist').onclick = async () => {
   if (!list.length) { toast(mgT('Выберите видео или аудио')); return; }
   const folder = folderName();
   const lines = ['#EXTM3U', `#PLAYLIST:${state.pageTitle || folder}`];
-  for (const it of list) lines.push(`#EXTINF:-1,${it.name.replace(/[\r\n]+/g, ' ')}`, it.url);
+  // У серий — название с номером (Show S01E03): по нему плеер ищет титры
+  const names = state.pageNames || { title: state.pageTitle };
+  const label = (it) => { const t = it.ep && mgTitle.make(it.url, names); return !t ? it.name : / S\d+E\d+$/.test(t) ? t : `${t} ${it.ep}`; };
+  for (const it of list) lines.push(`#EXTINF:-1,${label(it).replace(/[\r\n]+/g, ' ')}`, it.url);
   const url = `data:audio/x-mpegurl;charset=utf-8,${encodeURIComponent(lines.join('\n') + '\n')}`;
   let id;
   try {

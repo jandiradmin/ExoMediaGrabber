@@ -440,6 +440,11 @@
   "0,3 с": "0.3 s",
   "0,6 с": "0.6 s",
   "Отключить на сайтах": "Turn off on these sites",
-  "Сюда попадают сайты, где вы нажали крестик на кнопках: там нет ни кнопок, ни увеличения. Чтобы вернуть, нажмите на сайт в списке. На YouTube выключено сразу: там превью само проигрывается при наведении": "Sites where you clicked the cross on the buttons end up here: no buttons and no enlarging there. To bring it back, click the site in the list. Off on YouTube from the start: previews there already play on hover"
+  "Сюда попадают сайты, где вы нажали крестик на кнопках: там нет ни кнопок, ни увеличения. Чтобы вернуть, нажмите на сайт в списке. На YouTube выключено сразу: там превью само проигрывается при наведении": "Sites where you clicked the cross on the buttons end up here: no buttons and no enlarging there. To bring it back, click the site in the list. Off on YouTube from the start: previews there already play on hover",
+  "📺 Все серии": "📺 All episodes",
+  "Собрать ссылки на все серии из плеера страницы и выбрать их. Видео на странице на секунду прервётся и продолжится с того же места": "Collect links to all episodes from the page's player and select them. The video on the page stops for a second and continues from the same place",
+  "Этот плеер показывает серии потоком, прямых ссылок нет": "This player streams the episodes, there are no direct links",
+  "Плеер не отдал список серий": "The player did not give the list of episodes",
+  "Найдено серий: {0}. Они выбраны — можно открыть плейлистом или скачать": "Episodes found: {0}. They are selected: open them as a playlist or download"
  }
 }

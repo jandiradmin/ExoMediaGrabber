@@ -40,6 +40,9 @@ The extension as a whole has not been tested on Windows and Linux yet; please re
 select, and save to Downloads or to any folder (3 files at a time by default; set fewer, or a pause between files, if a site blocks bulk downloads). The **links only, no thumbnails** checkbox shows everything as a plain list of links without previews;
 the **🔗 Links** chip adds all other links of the page (copy only, not downloaded).
 **▶ Playlist** puts the selected videos and audio into an `.m3u` playlist in the page's folder in Downloads and opens it in the player (IINA, PotPlayer), so they play one after another. IINA also gets a proper title with a single video (`Show S01E01` instead of `s01e01_1080.mp4`), which makes subtitle search easier.
+
+**📺 All episodes** appears when the page has a Playerjs player with a list of episodes (many online cinemas). Such a player keeps the links to itself until you start an episode. The button goes through the list with the player's own commands, collects the links and selects them, so a whole season can be opened as a playlist or downloaded. Press ▶ on the page first if the player has not loaded yet, then ⟳ Rescan. The links usually expire, often within a day. Players that stream through `blob:` have no direct links.
+
 The tab remembers its filters: chips, search text, sizes, sorting and view.
 
 ![Results page](docs/results-en.jpg)
