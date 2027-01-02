@@ -47,6 +47,8 @@ The tab remembers its filters: chips, search text, sizes, sorting and view.
 
 ![Results page](docs/results-en.jpg)
 
+![All episodes from the player, selected in one click (demo series)](docs/episodes-en.jpg)
+
 **Buttons on videos.** Hover over a video. The panel in its corner can open the video in a player, download it, and copy its link.
 On Windows the first click on ▶ asks whether PotPlayer is installed and links to its site.
 On Instagram it saves the clip with sound (video and audio are joined in the browser, without re-encoding) or without it.
@@ -61,6 +63,10 @@ On Instagram it saves the clip with sound (video and audio are joined in the bro
 - The best available quality is switched on automatically; volume and speed are remembered for the next videos.
 
 Buttons, steps, keys, quality and the player are configured on the settings page.
+
+![YouTube mini player while reading the comments](docs/mini-en.jpg)
+
+![Picture-in-picture: speed slider and YouTube captions](docs/pip-en.jpg)
 
 **Picture-in-picture.** The ⧉ button on a video or Alt/⌥ + P opens the video in a floating window with its own play/pause,
 −10/+10 s, seek, volume and speed controls (plus previous/next episode on YouTube and on Playerjs sites such as filmix, ⇧P / ⇧N); the mouse wheel changes the volume, Ctrl/⌥/⇧ + wheel the speed, even when the browser is in the background.
@@ -119,7 +125,7 @@ If you add a Claude API key, the summary sends the video's title and subtitles t
 Download only what you have the right to, and follow the rules of the sites you use.
 
 ## License
-[MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny, subtitles: Sintel, © Blender Foundation, CC BY 3.0.
+[MIT](LICENSE). SoniTranslate is a separate project under Apache 2.0. Frames in the screenshots: Big Buck Bunny and Sintel, subtitles: Sintel, © Blender Foundation, CC BY 3.0.
 ExoMediaGrabber is not affiliated with YouTube, Instagram, IINA or PotPlayer.
 
 ## Support
